@@ -4724,6 +4724,53 @@ function examAsk(structure, count, minutes) {
   ].join("\n");
 }
 
+/* مراجعة إلزامية: إملاء + وضوح + إجابة واحدة مؤكدة. لو فشلت، الامتحان مايتعرضش */
+const EXAM_REVIEW_ASK = [
+  "دي أسئلة امتحان. مهمتك مراجعة النص والتأكد إن كل سؤال له إجابة واحدة مؤكدة.",
+  "اعمل الحاجات دي بالظبط:",
+  "1) صحّح أي غلطة إملائية أو نحوية في نص السؤال والاختيارات. غيّر الحروف الغلط بس. ممنوع تغيّر المعنى أو الأرقام أو ترتيب الاختيارات.",
+  "2) أي سؤال صح/غلط إجابته بتختلف حسب الحالة (زي «التيار ثابت» من غير ما يحدد توالي ولا توازي) → حط له \"drop\": true.",
+  "3) أي سؤال إجابته مش موجودة في الاختيارات، أو فيه أكتر من إجابة صح، → \"drop\": true.",
+  "4) أي سؤال نصه مش مفهوم أو ناقص → \"drop\": true.",
+  "5) متألفش أسئلة جديدة ومتشيلش سؤال سليم.",
+  "ارجع JSON بس بنفس شكل الامتحان اللي جالك، مع \"drop\": true على اللي يتشال:",
+  '{"note":"","questions":[{"n":1,"type":"mcq","q":"","choices":["",""],"answer":0,"topic":"","source":{"lecture":"","page":1},"drop":false}]}'
+].join("\n");
+
+async function reviewExam(key, model, raw) {
+  const ask = EXAM_REVIEW_ASK + "\n\nالامتحان:\n" + JSON.stringify(raw);
+  const models = (await pickModels(key)).slice(0, 2);
+  let last = "";
+  for (const m of (models.length ? models : [model])) {
+    try {
+      const r = await geminiCall(m, key, ask, 90000, 8000);
+      const j = grabJson(r && r.text);
+      if (!j || !Array.isArray(j.questions)) { last = "المراجعة رجعت مش JSON"; continue; }
+      const before = raw.questions.length;
+      const kept = j.questions.filter(q => q && q.drop !== true && String(q.q || "").trim().length > 3);
+      if (!kept.length) { last = "كل الأسئلة اتشالت في المراجعة"; continue; }
+      /* مطابقة بالأصل عشان العدّ يبقى صح بعد شيل الأسئلة، واسترجاع أي حقل ضاع في المراجعة */
+      const rawByN = {};
+      for (const q of raw.questions) rawByN[String(q.n)] = q;
+      let fixed = 0;
+      for (const q of kept) {
+        const o = rawByN[String(q.n)] || {};
+        if (String(q.q || "") !== String(o.q || "")) fixed++;
+        if (q.type === undefined || q.type === null) q.type = o.type;
+        if (!Array.isArray(q.choices) && Array.isArray(o.choices)) q.choices = o.choices;
+        if (q.answer === undefined || q.answer === null) q.answer = o.answer;
+        if (!q.source && o.source) q.source = o.source;
+      }
+      for (let i = 0; i < kept.length; i++) kept[i].n = i + 1;
+      return { ok: true, exam: { note: String(j.note || raw.note || ""), questions: kept }, fixed: fixed, dropped: before - kept.length };
+    } catch (e) {
+      last = String((e && e.message) || e);
+      if (/API key|PERMISSION_DENIED|403/i.test(last)) break;
+    }
+  }
+  return { ok: false, error: last || "failed" };
+}
+
 ipcMain.handle("exam:generate", async (event, p) => {
   const key = String(readCfg().geminiKey || "").trim();
   if (!key) return { ok: false, error: "no-key" };
@@ -4740,9 +4787,12 @@ ipcMain.handle("exam:generate", async (event, p) => {
       const r = await geminiParts(model, key, parts, 120000, 8000);
       const j = grabJson(r && r.text);
       if (j && Array.isArray(j.questions) && j.questions.length) {
-        const exam = { at: Date.now(), minutes: minutes, note: String(j.note || ""), questions: j.questions.slice(0, 60) };
+        /* بوابة إلزامية: مفيش نص بيظهر للمستخدم قبل ما يتراجع */
+        const rev = await reviewExam(key, model, j);
+        if (!rev.ok) return { ok: false, error: "review-failed", detail: rev.error };
+        const exam = { at: Date.now(), minutes: minutes, note: String(rev.exam.note || ""), questions: rev.exam.questions.slice(0, 60) };
         try { fs.mkdirSync(examDir(), { recursive: true }); fs.writeFileSync(path.join(examDir(), "current.json"), JSON.stringify(exam)); } catch (e) {}
-        return { ok: true, exam: exam, model: model };
+        return { ok: true, exam: exam, model: model, review: { fixed: rev.fixed, dropped: rev.dropped } };
       }
       last = "الرد مش JSON سليم";
     } catch (e) {
@@ -4778,6 +4828,11 @@ ipcMain.handle("exam:grade", async (event, p) => {
     if (key) {
       const ask = [
         "صحّح إجابات الطالب على الأسئلة دي. كن متساهل مع الصياغة، وحازم مع المعنى.",
+        "قواعد إلزامية:",
+        "1) أي إجابة فيها معادلة: لو الطالب كتب نفس المعادلة بترتيب تاني أو رموز تانية، دي صح. مثال: V=IR و I=V/R و R=V/I كلهم نفس القانون وكلهم صح.",
+        "2) أي إجابة قيمتها الرقمية صح وطريقة كتابتها مختلفة، دي صح.",
+        "3) لو مش متأكد ١٠٠٪ إن الإجابة غلط، متقولش غلط: حط \"ok\": null واكتب في note اللي محتاج مراجعة.",
+        "4) \"ok\": true معناها متأكد إنها صح. \"ok\": false معناها متأكد إنها غلط. مفيش حالة رابعة.",
         "ارجع JSON بس: {\"rows\":[{\"n\":1,\"ok\":true,\"note\":\"سبب مختصر\"}]}",
         "الأسئلة والإجابات:",
         JSON.stringify(openOnes.map(q => ({ n: q.n, q: q.q, model: q.answer, student: String(answers[String(q.n)] || "") })))
@@ -4789,7 +4844,9 @@ ipcMain.handle("exam:grade", async (event, p) => {
           if (j && Array.isArray(j.rows)) {
             for (const x of j.rows) {
               const row = rows.filter(y => y.n === x.n)[0];
-              if (row) { row.ok = !!x.ok; row.note = String(x.note || ""); }
+              if (!row) continue;
+              row.ok = (x.ok === true) ? true : ((x.ok === false) ? false : null);
+              row.note = String(x.note || "");
             }
             break;
           }
@@ -4798,8 +4855,10 @@ ipcMain.handle("exam:grade", async (event, p) => {
     }
   }
   const graded = rows.filter(r => r.ok === true).length;
+  const review = rows.filter(r => r.ok === null).length;
+  const wrong = rows.filter(r => r.ok === false).length;
   const total = rows.length;
-  return { ok: true, rows: rows, graded: graded, total: total, percent: total ? Math.round((graded / total) * 100) : 0 };
+  return { ok: true, rows: rows, graded: graded, review: review, wrong: wrong, total: total, percent: total ? Math.round((graded / total) * 100) : 0 };
 });
 
 /* التوقيع: بيتحط على أي ملف البرنامج بيطلعه للمستخدم */
