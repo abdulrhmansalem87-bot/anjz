@@ -1603,8 +1603,8 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 74;
-const LOCAL_REV = 3;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
+const BUILD = 75;
+const LOCAL_REV = 1;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
 

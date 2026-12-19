@@ -411,7 +411,9 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 #recLive{position:absolute;left:0;right:0;bottom:calc(100% + 10px);display:flex;gap:8px;align-items:baseline;font-size:12.5px;color:var(--text);background:var(--chrome-2);border:1px solid var(--line);border-radius:14px;padding:9px 13px;box-shadow:0 8px 22px rgba(0,0,0,.35);max-height:96px;overflow:auto;pointer-events:none}
 #recLive:after{content:"";position:absolute;left:50%;transform:translateX(-50%);bottom:-6px;width:11px;height:11px;background:var(--chrome-2);border-right:1px solid var(--line);border-bottom:1px solid var(--line);rotate:45deg}
 #recLive b{color:var(--accent);font-size:11.5px;flex:none}
-#recLiveText{line-height:1.6}
+#recFinalText{line-height:1.6}
+#recTmpText{line-height:1.6;color:var(--muted);opacity:.55;transition:opacity .18s}
+#recNoHear{font-size:11px;color:var(--muted);opacity:.75}
 .rec-row{display:flex;align-items:center;gap:10px;direction:ltr}
 #recDot{width:9px;height:9px;border-radius:50%;background:#f2545b;flex:none;animation:recPulse 1s infinite}
 @keyframes recPulse{0%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}100%{opacity:.25;transform:scale(.8)}}
@@ -594,7 +596,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 
 
 <div id="recBar" hidden>
-  <div id="recLive" hidden><b>بيسمع…</b><span id="recLiveText"></span></div>
+  <div id="recLive" hidden><b>بيسمع…</b><span id="recFinalText"></span><span id="recTmpText"></span><span id="recNoHear" hidden>مش سامع</span></div>
   <div class="rec-row">
     <span id="recDot"></span>
     <span id="recTime">0:00,0</span>
@@ -4049,7 +4051,7 @@ document.addEventListener("DOMContentLoaded", function(){
 
 /* ================= شريط تسجيل الصوت (شكل تليجرام) ================= */
 var rec = { stream:null, mr:null, chunks:[], ac:null, analyser:null, data:null, raf:0,
-            t0:0, paused:false, acc:0, timer:0, finalText:"", chunkTimer:0, levels:[], mime:"" };
+            t0:0, paused:false, acc:0, timer:0, finalText:"", tmpText:"", pending:0, chunkTimer:0, levels:[], mime:"" };
 
 function recFmt(ms){
   var t = Math.max(0, ms);
@@ -4125,21 +4127,60 @@ function recBlobToB64(blob, cb){
   fr.readAsDataURL(blob);
 }
 
-async function recTranscribeChunk(blob){
-  if (!blob || !blob.size) return;
-  var a = bankApi();
-  if (!a.voiceTranscribe) return;
-  recBlobToB64(blob, async function(b64){
-    try {
-      var r = await a.voiceTranscribe({ data: b64, mime: blob.type || rec.mime || "audio/webm" });
-      if (r && r.ok && r.text) {
-        rec.finalText = (rec.finalText ? rec.finalText + " " : "") + String(r.text).trim();
-        var live = recEl("recLiveText");
-        if (live) live.textContent = rec.finalText;
-        var sb = recEl("recSend");
-        if (sb) sb.disabled = !rec.finalText.trim();
-      }
-    } catch (e) {}
+function recRender(){
+  var f = recEl("recFinalText"), t = recEl("recTmpText");
+  if (f) f.textContent = rec.finalText || "";
+  if (t) t.textContent = rec.tmpText ? ((rec.finalText ? " " : "") + rec.tmpText) : "";
+  var sb = recEl("recSend");
+  if (sb) sb.disabled = !String(rec.finalText || rec.tmpText || "").trim();
+}
+
+/* اللي كان باهت (مؤقت) بيتثبت نهائي — من غير ما يتمسح */
+function recCommitTmp(){
+  var t = String(rec.tmpText || "").trim();
+  rec.tmpText = "";
+  if (!t) return;
+  rec.finalText = (rec.finalText ? rec.finalText + " " : "") + t;
+}
+
+function recNoHear(on){
+  var el = recEl("recNoHear");
+  if (!el) return;
+  el.hidden = !on;
+  if (rec._noHearT) { clearTimeout(rec._noHearT); rec._noHearT = 0; }
+  if (on) rec._noHearT = setTimeout(function(){ try { el.hidden = true; } catch (e) {} }, 2200);
+}
+
+/* النص بيروح خانة الكتابة قابل للتعديل — مش بيتبعت لوحده */
+function recPutText(t){
+  t = String(t || "").trim();
+  if (!t) return;
+  var ci = document.getElementById("chatInput");
+  if (!ci) return;
+  ci.value = (ci.value ? ci.value + " " : "") + t;
+  try { ci.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) {}
+  try { ci.focus(); ci.setSelectionRange(ci.value.length, ci.value.length); } catch (e) {}
+}
+
+function recTranscribeChunk(blob){
+  return new Promise(function(done){
+    if (!blob || !blob.size) { recNoHear(true); return done(); }
+    var a = bankApi();
+    if (!a || !a.voiceTranscribe) { recNoHear(true); return done(); }
+    rec.pending = (rec.pending || 0) + 1;
+    recBlobToB64(blob, async function(b64){
+      var txt = "";
+      try {
+        var r = await a.voiceTranscribe({ data: b64, mime: blob.type || rec.mime || "audio/webm" });
+        txt = (r && r.ok && r.text) ? String(r.text).trim() : "";
+      } catch (e) { txt = ""; }
+      recCommitTmp();               /* النهائي بيتثبت — مش بيتمسح */
+      if (txt) { rec.tmpText = txt; recNoHear(false); }
+      else { recNoHear(true); }     /* سطر صغير «مش سامع» بس، مفيش خطأ أحمر */
+      recRender();
+      rec.pending = Math.max(0, (rec.pending || 1) - 1);
+      done();
+    });
   });
 }
 
@@ -4152,6 +4193,7 @@ function recStartChunk(){
   mr.ondataavailable = function(e){ if (e.data && e.data.size) rec.chunks.push(e.data); };
   mr.onstop = function(){
     var blob = new Blob(rec.chunks, { type: mr.mimeType || rec.mime || "audio/webm" });
+    rec.chunks = [];   /* الصوت بيتشال من الميموري بعد ما يتبعت للتحويل — مفيش حفظ على القرص */
     recTranscribeChunk(blob);
   };
   try { mr.start(); } catch (e) {}
@@ -4172,14 +4214,16 @@ async function recStart(){
   rec.mime = recPickMime();
   rec.levels = [];
   rec.finalText = "";
+  rec.tmpText = "";
+  rec.pending = 0;
   rec.acc = 0;
   rec.paused = false;
   rec.t0 = Date.now();
   bar.hidden = false;
   var live = recEl("recLive");
   if (live) live.hidden = false;
-  var lt = recEl("recLiveText");
-  if (lt) lt.textContent = "";
+  recRender();
+  recNoHear(false);
   var sb = recEl("recSend");
   if (sb) sb.disabled = true;
 
@@ -4200,7 +4244,7 @@ async function recStart(){
     if (!rec.mr) return;
     try { rec.mr.stop(); } catch (e) {}
     recStartChunk();
-  }, 3000);
+  }, 2000);
   recTick();
   var rb = recEl("recBtn");
   if (rb) rb.classList.add("on");
@@ -4219,19 +4263,19 @@ function recStopTracks(){
 }
 
 async function recFinish(){
-  if (!rec.stream) return;
+  if (!rec.stream) return "";
   var wasPaused = rec.paused;
   rec.paused = true;
   var mr = rec.mr;
   rec.mr = null;
-  if (mr) {
-    try { mr.stop(); } catch (e) {}
-  }
+  if (mr) { try { mr.stop(); } catch (e) {} }
   var waitStart = Date.now();
-  /* استنى آخر جزء يتحول نص (٣ ثواني كتير) */
-  while (Date.now() - waitStart < 6000 && !rec.finalText) {
-    await new Promise(function(r){ setTimeout(r, 250); });
+  /* استنى آخر جزء يخلص تحويل — من غير ما نمسح أي نص */
+  while (Date.now() - waitStart < 8000 && ((rec.pending || 0) > 0 || (!rec.finalText && !rec.tmpText))) {
+    await new Promise(function(r){ setTimeout(r, 150); });
   }
+  recCommitTmp();
+  recRender();
   recStopTracks();
   var bar = recEl("recBar");
   if (bar) bar.hidden = true;
@@ -4239,8 +4283,12 @@ async function recFinish(){
   if (rb) rb.classList.remove("on");
   var text = String(rec.finalText || "").trim();
   rec.finalText = "";
+  rec.tmpText = "";
+  rec.pending = 0;
   rec.acc = 0;
   rec.paused = wasPaused;
+  recNoHear(false);
+  recRender();
   return text;
 }
 
@@ -4250,6 +4298,9 @@ function recCancel(){
   if (mr) { try { mr.onstop = null; mr.stop(); } catch (e) {} }
   recStopTracks();
   rec.finalText = "";
+  rec.tmpText = "";
+  rec.pending = 0;
+  recNoHear(false);
   rec.acc = 0;
   rec.paused = false;
   var bar = recEl("recBar");
@@ -4274,8 +4325,9 @@ function recPauseToggle(){
 
 document.addEventListener("DOMContentLoaded", function(){
   var rb = recEl("recBtn");
-  if (rb) rb.addEventListener("click", function(){
-    if (rec.stream) { recFinish(); } else { recStart(); }
+  if (rb) rb.addEventListener("click", async function(){
+    if (rec.stream) { var t = await recFinish(); recPutText(t); }
+    else { recStart(); }
   });
   var rc = recEl("recCancel");
   if (rc) rc.addEventListener("click", recCancel);
@@ -4284,14 +4336,7 @@ document.addEventListener("DOMContentLoaded", function(){
   var rs = recEl("recSend");
   if (rs) rs.addEventListener("click", async function(){
     var text = await recFinish();
-    if (!text) return;
-    var r = null;
-    try { r = await cmdAskText(text); } catch (e) { r = null; }
-    if (r && (r.kind === "done" || r.kind === "confirm" || r.kind === "error")) { cmdLogLoad(); return; }
-    /* مش أمر على المتصفح → سؤال عادي للمساعد */
-    var ci = document.getElementById("chatInput");
-    if (ci) { ci.value = (ci.value ? ci.value + " " : "") + text; ci.focus(); }
-    try { askAI(); } catch (e) {}
+    recPutText(text);   /* في خانة الكتابة، قابل للتعديل، مش بيتبعت لوحده */
   });
   window.addEventListener("resize", function(){ if (rec.stream) recDraw(); });
 });
