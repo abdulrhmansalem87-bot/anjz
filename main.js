@@ -1602,7 +1602,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 69;
+const BUILD = 70;
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
 

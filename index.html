@@ -876,7 +876,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
     <div class="modal-body">
       <div class="modal-ver"><span id="aboutVer">0.1.0</span><span data-i18n="about.date">١٩ ديسمبر ٢٠٢٦</span></div>
       <div style="margin:6px 0 10px;padding:7px 10px;border:1px solid var(--accent);border-radius:8px;font-size:12px;color:var(--accent)">
-        الإصدار الحالي: <b id="aboutBuild">build 69</b> · ١٩ ديسمبر ٢٠٢٦
+        الإصدار الحالي: <b id="aboutBuild">build 70</b> · ١٩ ديسمبر ٢٠٢٦
       </div>
       <div class="v-count" style="text-align:start">اللي بيطلع من جهازك تلاتة بس: سؤالك للمساعد · فحص التحديث · بوت تليجرام لو ربطته.</div>
       <p class="v-note">وكمان: نتيجة أوامر الوكيل تروح على ريبو جيتهاب بتاعك — بس لو انت ضبطت التوكن بنفسك.</p>
@@ -3481,8 +3481,8 @@ function bankRender(){
   var badge = document.getElementById("bankBadge");
   if (badge) {
     var cnt = (bankState.needs || []).length;
-    badge.hidden = !(cnt || !bankState.seeded);
-    badge.textContent = cnt ? String(cnt) : "!";
+    badge.hidden = !cnt;
+    badge.textContent = cnt ? String(cnt) : "";
   }
 }
 
