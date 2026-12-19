@@ -259,6 +259,32 @@ function saveWorkspaces() {
    بتتحمّل مرة واحدة عند التشغيل، والمنع بيحصل قبل ما الطلب يخرج من الجهاز. */
 
 let blockedCount = 0;
+
+/* ---------- نشاط النهاردة (عدّ محلي، مفيش أي رقم بيطلع من الجهاز) ---------- */
+function statsFile() { return path.join(app.getPath("userData"), "stats.json"); }
+function dayKey(d) {
+  const x = d || new Date();
+  return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+}
+let dayStats = { day: dayKey(), cmds: 0, blocked: 0, replies: 0 };
+function loadDayStats() {
+  try {
+    const j = JSON.parse(fs.readFileSync(statsFile(), "utf8"));
+    if (j && j.day === dayKey()) {
+      dayStats = { day: j.day, cmds: Number(j.cmds) || 0, blocked: Number(j.blocked) || 0, replies: Number(j.replies) || 0 };
+    }
+  } catch (e) {}
+}
+function saveDayStats() { try { fs.writeFileSync(statsFile(), JSON.stringify(dayStats)); } catch (e) {} }
+function statsRoll() {
+  const k = dayKey();
+  if (dayStats.day !== k) { dayStats = { day: k, cmds: 0, blocked: 0, replies: 0 }; saveDayStats(); }
+}
+function bumpStat(key, n) {
+  statsRoll();
+  dayStats[key] = (Number(dayStats[key]) || 0) + (n || 1);
+  saveDayStats();
+}
 let blockSet = null;
 const guardedSessions = new WeakSet();
 
@@ -312,6 +338,7 @@ function installBlocker(session) {
 
       if (isBlockedHost(url.hostname)) {
         blockedCount += 1;
+        try { bumpStat("blocked", 1); } catch (e) {}
         return callback({ cancel: true });
       }
     } catch {
@@ -1304,6 +1331,29 @@ ipcMain.handle("blocker:stats", event => {
   return { blocked: blockedCount };
 });
 
+/* نشاط النهاردة — أرقام بس، ومفيش أي حاجة بتتبعت بره الجهاز */
+ipcMain.handle("stats:activity", event => {
+  if (!isTrusted(event)) return null;
+  try { statsRoll(); } catch (e) {}
+  let memMB = 0;
+  try {
+    const list = app.getAppMetrics() || [];
+    let kb = 0;
+    list.forEach(x => { kb += (x && x.memory && x.memory.workingSetSize) || 0; });
+    memMB = Math.round(kb / 1024);
+  } catch (e) {}
+  let openTabs = 0;
+  try { openTabs = tabs.length; } catch (e) {}
+  return {
+    day: dayStats.day,
+    cmds: dayStats.cmds || 0,
+    blocked: dayStats.blocked || 0,
+    replies: dayStats.replies || 0,
+    tabs: openTabs,
+    memMB: memMB
+  };
+});
+
 ipcMain.handle("shell:open-external", async (event, address) => {
   try {
     const raw = String(address || "").trim();
@@ -1603,7 +1653,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 75;
+const BUILD = 76;
 const LOCAL_REV = 1;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
@@ -2686,7 +2736,7 @@ async function runTaskOnce(task) {
           }
         }
         if (res && res.ok) {
-          sent++; task.dayCount = (task.dayCount || 0) + 1; saveTasks();
+          sent++; try { bumpStat("replies", 1); } catch (e) {} task.dayCount = (task.dayCount || 0) + 1; saveTasks();
           const convKey = String(it.text || "").split(" | ")[0].trim();
           waHistPush(convKey, "c", msgOnly || it.text);
           waHistPush(convKey, "a", txt);
@@ -3081,6 +3131,7 @@ let pendingCmd = null;
 let pendingPick = null;
 
 function auditPush(rec) {
+  try { if (rec && rec.ok) bumpStat("cmds", 1); } catch (e) {}
   cmdAuditLog.unshift(rec);
   if (cmdAuditLog.length > 500) cmdAuditLog.length = 500;
   return rec;
@@ -4411,7 +4462,7 @@ ipcMain.handle("src:test", async () => {
   return { ok: !err, base: cfg.base, bytes: raw.length, items: items, note: err || note, say: srcState.say, out: srcState.out, on: cfg.on };
 });
 
-app.whenReady().then(() => { applyStagedUpdate(); loadTasks(); setTimeout(() => { try { extLoadAll(); } catch (e) {} }, 2500); startTaskTimer(); setTimeout(() => { try { startTg(); } catch (e) {} }, 1800); setTimeout(() => { try { startAgent(); } catch (e) {} }, 9000); setTimeout(() => { try { checkForUpdate(); } catch (e) {} }, 12000); setTimeout(() => { try { ensureShortcuts(); } catch (e) {} }, 4000); });
+app.whenReady().then(() => { applyStagedUpdate(); try { loadDayStats(); } catch (e) {} loadTasks(); setTimeout(() => { try { extLoadAll(); } catch (e) {} }, 2500); startTaskTimer(); setTimeout(() => { try { startTg(); } catch (e) {} }, 1800); setTimeout(() => { try { startAgent(); } catch (e) {} }, 9000); setTimeout(() => { try { checkForUpdate(); } catch (e) {} }, 12000); setTimeout(() => { try { ensureShortcuts(); } catch (e) {} }, 4000); });
 
 app.whenReady().then(() => {
   loadWorkspaces();

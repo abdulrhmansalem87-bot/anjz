@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld("anjzBrowser", {
   ghSet: token => ipcRenderer.invoke("gh:set", token),
   aiAsk: payload => ipcRenderer.invoke("ai:ask", payload),
   voiceTranscribe: payload => ipcRenderer.invoke("voice:transcribe", payload),
+  statsActivity: () => ipcRenderer.invoke("stats:activity"),
   aiRaw: payload => ipcRenderer.invoke("ai:raw", payload),
   tasksList: () => ipcRenderer.invoke("tasks:list"),
   replyBlock: name => ipcRenderer.invoke("reply:block", name),

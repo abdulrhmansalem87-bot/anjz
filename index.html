@@ -239,6 +239,16 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 
 /* ===== قائمة ⋮ ===== */
 #moreWrap{position:relative;order:3;margin-inline-start:8px;display:flex;align-items:center}
+.m-tabs{display:flex;gap:6px;margin:8px 0 6px}
+.m-tabs button{flex:1;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:8px;padding:5px 0;font-size:11.5px;font-family:inherit;cursor:pointer}
+.m-tabs button.on{background:var(--surface);color:var(--text);border-color:var(--border-strong)}
+#actChip{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:2px 10px;font-size:10.5px;font-family:inherit;cursor:pointer;margin-inline-start:8px}
+#actChip:hover{color:var(--text);border-color:var(--border-strong)}
+#actPanel{position:fixed;inset-inline-start:12px;bottom:34px;z-index:9200;background:var(--panel);border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.45);padding:10px 12px;min-width:230px;font-size:12px;color:var(--text)}
+#actPanel .ar-row{display:flex;justify-content:space-between;gap:14px;padding:3px 0}
+#actPanel .ar-k{color:var(--muted)}
+#actPanel .ar-v{font-weight:700;font-variant-numeric:tabular-nums}
+#actPanel .ar-note{margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);font-size:10.5px;color:var(--muted)}
 #moreBtn{width:var(--h-ctl);min-width:var(--h-ctl);padding:0;justify-content:center;font-size:19px;font-weight:700;line-height:1}
 #moreBtn[aria-expanded="true"]{background:var(--surface);color:var(--text);border-color:var(--border-strong)}
 .mdots{display:inline-flex;flex-direction:column;gap:2.5px;align-items:center;justify-content:center}
@@ -472,53 +482,47 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
     <button id="moreBtn" type="button" aria-haspopup="true" aria-expanded="false" title="القائمة" data-i18n-title="more"><span class="mdots"><i></i><i></i><i></i></span></button>
     <div id="moreMenu" hidden>
       <div class="m-sec">
-        <div class="m-head" data-i18n="sec.workspace">مساحة العمل</div>
         <button id="wsAdd" type="button"><span data-i18n="m.newws">مساحة عمل جديدة</span><span class="m-val">＋</span></button>
         <form id="wsForm" hidden>
           <input id="wsName" type="text" maxlength="40" placeholder="اسم المساحة..." data-i18n-ph="m.wsph">
           <button type="submit" data-i18n="m.add">إضافة</button>
         </form>
-      </div>
-      <div class="m-sec">
-        <div class="m-head" data-i18n="sec.browser">المتصفح</div>
         <button id="bmBtn" type="button"><span data-i18n="nav.bookmarks">المحفوظات</span><span class="m-val" id="bmCount">—</span></button>
-        <button id="openInChrome" type="button"><span data-i18n="m.chrome">افتح في كروم</span><span class="m-val">Ctrl+Shift+E</span></button>
-      </div>
-      <div class="m-sec">
-        <div class="m-head" data-i18n="sec.display">العرض</div>
-        <button id="themeBtn" type="button"><span data-i18n="m.theme">المظهر</span><span class="m-val" id="themeVal">ليلي</span></button>
-        <button id="langBtn" type="button"><span data-i18n="m.lang">اللغة</span><span class="m-val" id="langVal">العربية</span></button>
-        <div class="m-zoom">
-          <button id="zoomIn" type="button" title="تكبير">+</button>
-          <button id="zoomReset" type="button" data-i18n="m.zoomreset">طبيعي</button>
-          <button id="zoomOut" type="button" title="تصغير">−</button>
-        </div>
-      </div>
-      <div class="m-sec">
-        <div class="m-head" data-i18n="sec.work">الشغل</div>
+        <button id="tabsBtn" type="button"><span data-i18n="m.tabs">التابات</span><span class="m-val" id="tabsCount">—</span></button>
+        <button id="vaultBtn" type="button"><span data-i18n="m.vault">الخزنة</span><span class="m-val" id="vaultCount">0</span></button>
         <button id="tasksBtn" type="button"><span data-i18n="m.tasks">المهام</span><span class="m-val" id="tasksCount">0</span></button>
-        <button id="tgBtn" type="button"><span data-i18n="m.tg">تحكم الموبايل</span><span class="m-val" id="tgVal">مش مربوط</span></button>
-      </div>
-      <div class="m-sec">
-        <div class="m-head" data-i18n="sec.ai">الذكاء</div>
-        <button id="aiKeyBtn" type="button"><span data-i18n="m.aikey">مفتاح المساعد</span><span class="m-val" id="aiKeyVal">مش مضبوط</span></button>
-        <button id="ctrlBtn" type="button"><span>التحكم والتحديث</span><span class="m-val" id="ctrlVal">—</span></button>
-      </div>
-      <div class="m-sec">
-        <div class="m-head" data-i18n="sec.user">المستخدم</div>
         <div class="m-user"><span data-i18n="m.currentuser">المستخدم الحالي</span><span class="m-val" id="userVal">—</span></div>
       </div>
       <div class="m-sec">
-      <div class="m-sec">
-        <div class="m-head">الأمان والمشاركة</div>
-        <button id="vaultBtn" type="button"><span>الخزنة</span><span class="m-val" id="vaultCount">0</span></button>
-        <button id="shareBtn" type="button"><span>شارك ANJZ</span><span class="m-val">كود</span></button>
-      </div>
-      <div class="m-sec">
-        <button id="featureBtn" type="button"><span>اطلب ميزة</span><span class="m-val">جديد</span></button>
-      </div>
-      <div class="m-sec">
-        <button id="aboutBtn" type="button"><span data-i18n="m.about">عن ANJZ</span><span class="m-val" id="verVal">—</span></button>
+        <button id="moreToggle" type="button" aria-expanded="false"><span data-i18n="m.more">المزيد</span><span class="m-val">▾</span></button>
+        <div id="moreBody" hidden>
+          <div class="m-tabs">
+            <button type="button" data-mtab="view" class="on" data-i18n="m.tabview">العرض</button>
+            <button type="button" data-mtab="run" data-i18n="m.tabrun">التشغيل</button>
+            <button type="button" data-mtab="about" data-i18n="m.tababout">عن</button>
+          </div>
+          <div class="m-pane" data-mpane="view">
+            <button id="themeBtn" type="button"><span data-i18n="m.theme">المظهر</span><span class="m-val" id="themeVal">ليلي</span></button>
+            <button id="langBtn" type="button"><span data-i18n="m.lang">اللغة</span><span class="m-val" id="langVal">العربية</span></button>
+            <div class="m-zoom">
+              <button id="zoomIn" type="button" title="تكبير">+</button>
+              <button id="zoomReset" type="button" data-i18n="m.zoomreset">طبيعي</button>
+              <button id="zoomOut" type="button" title="تصغير">−</button>
+            </div>
+          </div>
+          <div class="m-pane" data-mpane="run" hidden>
+            <button id="actToggle" type="button"><span data-i18n="m.activity">شريط النشاط</span><span class="m-val" id="actVal">مقفول</span></button>
+            <button id="openInChrome" type="button"><span data-i18n="m.chrome">افتح في كروم</span><span class="m-val">Ctrl+Shift+E</span></button>
+            <button id="tgBtn" type="button"><span data-i18n="m.tg">تحكم الموبايل</span><span class="m-val" id="tgVal">مش مربوط</span></button>
+            <button id="aiKeyBtn" type="button"><span data-i18n="m.aikey">مفتاح المساعد</span><span class="m-val" id="aiKeyVal">مش مضبوط</span></button>
+            <button id="ctrlBtn" type="button"><span>التحكم والتحديث</span><span class="m-val" id="ctrlVal">—</span></button>
+          </div>
+          <div class="m-pane" data-mpane="about" hidden>
+            <button id="shareBtn" type="button"><span data-i18n="m.share">شارك ANJZ</span><span class="m-val">كود</span></button>
+            <button id="featureBtn" type="button"><span data-i18n="m.feature">اطلب ميزة</span><span class="m-val">جديد</span></button>
+            <button id="aboutBtn" type="button"><span data-i18n="m.about">عن ANJZ</span><span class="m-val" id="verVal">—</span></button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1091,7 +1095,15 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
   </aside>
 </div>
 
-<footer>ANJZ · Intelligent Business Workspace<span id="adBlock"></span></footer>
+<footer>ANJZ · Intelligent Business Workspace<span id="adBlock"></span><button id="actChip" type="button" hidden title="نشاط النهاردة"></button></footer>
+<div id="actPanel" hidden>
+  <div class="ar-row"><span class="ar-k" data-i18n="act.cmds">أوامر نُفّذت</span><span class="ar-v" id="actCmds">0</span></div>
+  <div class="ar-row"><span class="ar-k" data-i18n="act.blocked">طلبات محجوبة</span><span class="ar-v" id="actBlocked">0</span></div>
+  <div class="ar-row"><span class="ar-k" data-i18n="act.replies">رسائل اترد عليها</span><span class="ar-v" id="actReplies">0</span></div>
+  <div class="ar-row"><span class="ar-k" data-i18n="act.tabs">تابات مفتوحة</span><span class="ar-v" id="actTabs">0</span></div>
+  <div class="ar-row"><span class="ar-k" data-i18n="act.mem">ذاكرة التطبيق</span><span class="ar-v" id="actMem">0</span></div>
+  <div class="ar-note" data-i18n="act.note">العدّ محلي على جهازك — مفيش أي رقم بيتبعت لأي مكان.</div>
+</div>
 
 <script>
 
@@ -2748,7 +2760,8 @@ const I18N={
     "sec.workspace":"مساحة العمل","m.newws":"مساحة عمل جديدة","m.add":"إضافة","m.wsph":"اسم المساحة...",
     "sec.display":"العرض","m.theme":"المظهر","m.lang":"اللغة","m.zoomreset":"طبيعي",
     "sec.user":"المستخدم","m.currentuser":"المستخدم الحالي",
-    "m.chrome":"افتح في كروم","m.about":"عن ANJZ",
+    "m.chrome":"افتح في كروم","m.about":"عن ANJZ","m.tabs":"التابات","m.more":"المزيد","m.tabview":"العرض","m.tabrun":"التشغيل","m.tababout":"عن","m.vault":"الخزنة","m.share":"شارك ANJZ","m.feature":"اطلب ميزة","m.activity":"شريط النشاط",
+    "act.cmds":"أوامر نُفّذت","act.blocked":"طلبات محجوبة","act.replies":"رسائل اترد عليها","act.tabs":"تابات مفتوحة","act.mem":"ذاكرة التطبيق (ميجا)","act.note":"العدّ محلي على جهازك — مفيش أي رقم بيتبعت لأي مكان.",
     "theme.light":"نهاري","theme.dark":"ليلي",
     "nav.back":"رجوع","nav.fwd":"تقدم","nav.reload":"تحديث (Ctrl+R)","nav.save":"احفظ الصفحة",
     "nav.bookmarks":"المحفوظات","nav.ph":"اكتب عنوان الموقع أو ابحث...","nav.go":"انتقال",
@@ -2779,7 +2792,8 @@ const I18N={
     "sec.workspace":"Workspace","m.newws":"New workspace","m.add":"Add","m.wsph":"Workspace name...",
     "sec.display":"Display","m.theme":"Theme","m.lang":"Language","m.zoomreset":"Reset",
     "sec.user":"User","m.currentuser":"Current user",
-    "m.chrome":"Open in Chrome","m.about":"About ANJZ",
+    "m.chrome":"Open in Chrome","m.about":"About ANJZ","m.tabs":"Tabs","m.more":"More","m.tabview":"Display","m.tabrun":"Running","m.tababout":"About","m.vault":"Vault","m.share":"Share ANJZ","m.feature":"Request a feature","m.activity":"Activity strip",
+    "act.cmds":"Commands run","act.blocked":"Requests blocked","act.replies":"Replies sent","act.tabs":"Tabs open","act.mem":"App memory (MB)","act.note":"Counted on your machine — nothing is sent anywhere.",
     "theme.light":"Day","theme.dark":"Night",
     "nav.back":"Back","nav.fwd":"Forward","nav.reload":"Reload (Ctrl+R)","nav.save":"Bookmark this page",
     "nav.bookmarks":"Bookmarks","nav.ph":"Enter an address or search...","nav.go":"Go",
@@ -3264,6 +3278,92 @@ document.getElementById("tgClear").addEventListener("click",async()=>{
 paintTg();
 
 /* --- قائمة ⋮ --- */
+/* ---------- قائمة ⋮ : المزيد + تاباته ---------- */
+(function(){
+  var mt=document.getElementById("moreToggle");
+  var mb=document.getElementById("moreBody");
+  if(mt&&mb){
+    mt.addEventListener("click",function(){
+      var open=mb.hidden;
+      mb.hidden=!open;
+      mt.setAttribute("aria-expanded",open?"true":"false");
+    });
+  }
+  var tabs=document.querySelectorAll(".m-tabs button");
+  var panes=document.querySelectorAll("#moreBody .m-pane");
+  Array.prototype.forEach.call(tabs,function(b){
+    b.addEventListener("click",function(){
+      Array.prototype.forEach.call(tabs,function(x){ x.classList.remove("on"); });
+      b.classList.add("on");
+      var want=b.getAttribute("data-mtab");
+      Array.prototype.forEach.call(panes,function(p){
+        p.hidden = p.getAttribute("data-mpane")!==want;
+      });
+    });
+  });
+  var tb=document.getElementById("tabsBtn");
+  if(tb) tb.addEventListener("click",function(){
+    try{ document.getElementById("moreBtn").click(); }catch(e){}
+    if(typeof openTabGrid==="function") openTabGrid();
+  });
+})();
+
+/* ---------- شريط النشاط (مقفول افتراضيًا) ---------- */
+var actState={on:false,timer:0};
+function actEnabled(){ try{ return localStorage.getItem("anjz.activity")==="1"; }catch(e){ return false; } }
+function actChipEl(){ return document.getElementById("actChip"); }
+function actPaint(d){
+  var chip=actChipEl();
+  if(!d){ if(chip) chip.textContent="—"; return; }
+  var parts=[];
+  parts.push(d.cmds+" أمر");
+  parts.push(d.blocked+" محجوب");
+  parts.push(d.replies+" رد");
+  if(chip) chip.textContent=parts.join(" · ");
+  var set=function(id,v){ var el=document.getElementById(id); if(el) el.textContent=String(v); };
+  set("actCmds",d.cmds); set("actBlocked",d.blocked); set("actReplies",d.replies);
+  set("actTabs",d.tabs); set("actMem",d.memMB);
+}
+async function actRefresh(){
+  if(!actState.on) return;
+  try{
+    var a=window.anjzBrowser;
+    if(!a||!a.statsActivity) return;
+    var d=await a.statsActivity();
+    actPaint(d);
+  }catch(e){}
+}
+function actSet(on){
+  actState.on=!!on;
+  try{ localStorage.setItem("anjz.activity",on?"1":"0"); }catch(e){}
+  var chip=actChipEl();
+  if(chip) chip.hidden=!on;
+  var v=document.getElementById("actVal");
+  if(v) v.textContent=on?"شغال":"مقفول";
+  if(actState.timer){ clearInterval(actState.timer); actState.timer=0; }
+  if(on){ actRefresh(); actState.timer=setInterval(actRefresh,30000); }
+  else { var p=document.getElementById("actPanel"); if(p) p.hidden=true; }
+}
+(function(){
+  var tog=document.getElementById("actToggle");
+  if(tog) tog.addEventListener("click",function(){ actSet(!actState.on); });
+  var chip=actChipEl();
+  if(chip) chip.addEventListener("click",function(){
+    var p=document.getElementById("actPanel");
+    if(!p) return;
+    p.hidden=!p.hidden;
+    if(!p.hidden) actRefresh();
+  });
+  document.addEventListener("click",function(e){
+    var p=document.getElementById("actPanel");
+    if(!p||p.hidden) return;
+    if(p.contains(e.target)) return;
+    if(e.target===actChipEl()) return;
+    p.hidden=true;
+  });
+  actSet(actEnabled());
+})();
+
 const moreBtn=document.getElementById("moreBtn");
 const moreMenu=document.getElementById("moreMenu");
 
