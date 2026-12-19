@@ -390,6 +390,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
       <div class="m-sec">
         <div class="m-head" data-i18n="sec.ai">الذكاء</div>
         <button id="aiKeyBtn" type="button"><span data-i18n="m.aikey">مفتاح المساعد</span><span class="m-val" id="aiKeyVal">مش مضبوط</span></button>
+        <button id="ctrlBtn" type="button"><span>التحكم والتحديث</span><span class="m-val" id="ctrlVal">—</span></button>
       </div>
       <div class="m-sec">
         <div class="m-head" data-i18n="sec.user">المستخدم</div>
@@ -1156,6 +1157,116 @@ async function startVoiceFor(targetId, btnEl){
   micSay("بيسجل... اتكلم ودوس تاني عشان يوقف.",{sticky:true});
   micTimer=setTimeout(function(){ try{ if(micRec) micRec.stop(); }catch(e){} }, 15000);
 }
+
+
+/* ---------- لوحة التحكم: المصدر والتحديث وقناة الوكيل ---------- */
+function ctrlLine(label, value){
+  const d=document.createElement("div");
+  d.style.cssText="display:flex;gap:10px;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px";
+  const a=document.createElement("span"); a.textContent=label; a.style.opacity=".65";
+  const b=document.createElement("b"); b.textContent=value; b.style.fontWeight="500";
+  d.appendChild(a); d.appendChild(b); return d;
+}
+
+async function openControlPanel(){
+  const old=document.getElementById("ctrlPanel"); if(old) old.remove();
+  const r=await window.anjzBrowser.srcGet().catch(()=>null);
+  if(!r) return;
+
+  const wrap=document.createElement("div");
+  wrap.id="ctrlPanel";
+  wrap.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;direction:rtl";
+  const box=document.createElement("div");
+  box.style.cssText="width:min(520px,92vw);max-height:86vh;overflow:auto;background:var(--bg2,#1b1f24);color:var(--fg,#e6e8ea);border:1px solid var(--line,#2b3138);border-radius:14px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.6)";
+  wrap.appendChild(box);
+
+  const title=document.createElement("div");
+  title.textContent="التحكم والتحديث";
+  title.style.cssText="font-size:15px;font-weight:600;margin-bottom:12px";
+  box.appendChild(title);
+
+  box.appendChild(ctrlLine("نسختك الحالية", String(r.build)));
+  box.appendChild(ctrlLine("أحدث نسخة على المصدر", r.remote==null?"—":String(r.remote)));
+  box.appendChild(ctrlLine("آخر فحص", r.checkedAt?fmtHM(r.checkedAt):"—"));
+  if(r.err) box.appendChild(ctrlLine("آخر خطأ", String(r.err).slice(0,80)));
+
+  const lab=document.createElement("div");
+  lab.textContent="المصدر (لينك الريبو)";
+  lab.style.cssText="font-size:12px;opacity:.65;margin:14px 0 5px";
+  box.appendChild(lab);
+  const inp=document.createElement("input");
+  inp.type="text"; inp.value=r.base;
+  inp.style.cssText="width:100%;box-sizing:border-box;background:transparent;border:1px solid var(--line,#2b3138);border-radius:8px;padding:7px 10px;color:inherit;font-size:12px;direction:ltr";
+  box.appendChild(inp);
+
+  const row=document.createElement("div");
+  row.style.cssText="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap";
+  const mk=(t,fn,primary)=>{
+    const b=document.createElement("button"); b.type="button"; b.textContent=t;
+    b.style.cssText="border:1px solid "+(primary?"#12b886":"var(--line,#2b3138)")+";background:"+(primary?"#12b886":"transparent")+";color:"+(primary?"#04231a":"inherit")+";border-radius:8px;padding:6px 14px;cursor:pointer;font-size:12px";
+    b.addEventListener("click",fn); return b;
+  };
+  const st=document.createElement("div");
+  st.style.cssText="font-size:12px;opacity:.8;margin-top:10px;min-height:18px";
+
+  row.appendChild(mk("تحقق من تحديث", async()=>{
+    st.textContent="بيفحص...";
+    await window.anjzBrowser.srcSet({base:inp.value}).catch(()=>{});
+    const x=await window.anjzBrowser.srcCheck().catch(()=>null);
+    st.textContent = !x ? "الفشل" : (x.err ? ("خطأ: "+String(x.err).slice(0,70)) : ("المصدر عليه نسخة "+x.remote+" — انت على "+x.build));
+    await refreshCtrlVal();
+  }));
+  row.appendChild(mk("نزّل التحديث", async()=>{
+    st.textContent="بينزّل...";
+    await window.anjzBrowser.srcSet({base:inp.value}).catch(()=>{});
+    const x=await window.anjzBrowser.srcUpdate().catch(()=>null);
+    st.textContent = !x ? "الفشل" : (x.err ? ("خطأ: "+String(x.err).slice(0,70)) : (x.applied ? "اتنزّل. اقفل البرنامج وافتحه." : "مفيش تحديث أحدث"));
+    await refreshCtrlVal();
+  },true));
+  box.appendChild(row);
+  box.appendChild(st);
+
+  const lab2=document.createElement("div");
+  lab2.textContent="قناة الوكيل";
+  lab2.style.cssText="font-size:12px;opacity:.65;margin:16px 0 5px";
+  box.appendChild(lab2);
+
+  const tg=document.createElement("label");
+  tg.style.cssText="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer";
+  const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!r.agentOn;
+  cb.addEventListener("change",async()=>{ await window.anjzBrowser.srcSet({agentOn:cb.checked}).catch(()=>{}); await refreshCtrlVal(); });
+  const tgTxt=document.createElement("span"); tgTxt.textContent="أي وكيل يكتب أمر في الملف، أنجاز ينفذه من جهازه";
+  tg.appendChild(cb); tg.appendChild(tgTxt); box.appendChild(tg);
+
+  if(r.lastSay){
+    box.appendChild(ctrlLine("آخر أمر", String(r.lastSay).slice(0,50)));
+    box.appendChild(ctrlLine("آخر نتيجة", String(r.lastOut||"—").slice(0,50)));
+  }
+
+  const close=document.createElement("button");
+  close.type="button"; close.textContent="إغلاق";
+  close.style.cssText="margin-top:16px;border:1px solid var(--line,#2b3138);background:transparent;color:inherit;border-radius:8px;padding:6px 16px;cursor:pointer;font-size:12px";
+  close.addEventListener("click",()=>wrap.remove());
+  box.appendChild(close);
+
+  wrap.addEventListener("click",ev=>{ if(ev.target===wrap) wrap.remove(); });
+  document.body.appendChild(wrap);
+}
+
+async function refreshCtrlVal(){
+  const el=document.getElementById("ctrlVal");
+  if(!el) return;
+  const r=await window.anjzBrowser.srcGet().catch(()=>null);
+  if(!r) return;
+  el.textContent = (r.remote && r.remote>r.build) ? ("تحديث "+r.remote) : ("نسخة "+r.build);
+}
+
+try{
+  const cb=document.getElementById("ctrlBtn");
+  if(cb) cb.addEventListener("click",openControlPanel);
+  refreshCtrlVal();
+  setInterval(refreshCtrlVal,60000);
+}catch(e){}
 
 /* ---------- شريط الحالة وسجل الردود ---------- */
 let lastTaskList={tasks:[],log:[],sent:[],blocked:[]};

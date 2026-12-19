@@ -1447,7 +1447,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 40;
+const BUILD = 42;
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
 
@@ -1523,11 +1523,15 @@ function applyStagedUpdate() {
   }
 }
 
+const srcState = { remote: null, checkedAt: null, err: null, say: "", out: "" };
 async function checkForUpdate() {
+  srcState.checkedAt = Date.now();
+  srcState.err = null;
   try {
     const raw = await fetchText(UPDATE_BASE + "version.json?t=" + Date.now());
     const meta = JSON.parse(raw);
     const remote = Number(meta && meta.version);
+    srcState.remote = isFinite(remote) ? remote : null;
     if (!remote || !isFinite(remote)) return;
     if (remote <= BUILD) return;
 
@@ -3097,7 +3101,142 @@ ipcMain.handle("ai:web-ask", async (event, payload) => {
   }
 });
 
-app.whenReady().then(() => { applyStagedUpdate(); loadTasks(); startTaskTimer(); setTimeout(() => { try { startTg(); } catch (e) {} }, 1800); setTimeout(() => { try { checkForUpdate(); } catch (e) {} }, 12000); });
+
+/* ================= قناة الوكيل: أي وكيل يكتب أمر في الريبو، أنجاز ينفذه من جهازه ويرد على تيليجرام ================= */
+function agentCfg(){
+  const c=readCfg();
+  return {
+    on: c.agentOn !== false,
+    base: String(c.agentRepo || UPDATE_BASE),
+    done: Array.isArray(c.agentDone) ? c.agentDone : []
+  };
+}
+function agentMarkDone(id){
+  const c=readCfg();
+  const arr=Array.isArray(c.agentDone)?c.agentDone:[];
+  if(arr.indexOf(id)===-1) arr.push(id);
+  c.agentDone=arr.slice(-400);
+  writeCfg(c);
+}
+async function agentPageText(){
+  try{ return String(await win.webContents.executeJavaScript("document.body?String(document.body.innerText||'').slice(0,20000):''")); }
+  catch(e){ return ""; }
+}
+async function agentGemini(prompt, maxTokens){
+  const key=String(readCfg().geminiKey||"").trim();
+  if(!key) throw new Error("no-key");
+  let last="";
+  for(const m of AI_MODELS){
+    try{ const r=await geminiParts(m,key,[{text:prompt}],45000,maxTokens||700); return String(r.text||""); }
+    catch(e){ last=String((e&&e.message)||e); if(/API key not valid|API_KEY_INVALID|PERMISSION_DENIED|403/i.test(last)) break; }
+  }
+  throw new Error(last||"failed");
+}
+async function agentRunOne(instr){
+  const text=String(instr||"").trim();
+  if(!text) return "أمر فاضي.";
+  let j=null;
+  try{
+    const raw=await agentGemini([
+      "انت راوتر أوامر جوه متصفح. اختار فعل واحد بس وارجع JSON بس من غير أي كلام.",
+      '{"action":"open|search|ask|summarize|translate","value":""}',
+      "open: يفتح موقع — value = العنوان",
+      "search: بحث في جوجل — value = كلمات البحث",
+      "summarize: يلخص الصفحة المفتوحة — value فاضي",
+      "translate: يترجم الصفحة المفتوحة للعربي — value فاضي",
+      "ask: سؤال — value = السؤال نفسه",
+      "لو مش فتح ولا بحث، ارجعه ask.",
+      "",
+      "الأمر: "+text
+    ].join("\n"), 160);
+    const a=raw.indexOf("{"), b=raw.lastIndexOf("}");
+    if(a!==-1&&b>a) j=JSON.parse(raw.slice(a,b+1));
+  }catch(e){ j=null; }
+  const action=String((j&&j.action)||"ask");
+  const value=String((j&&j.value)||text).trim();
+
+  if(action==="open"){
+    let url=value; if(!/^https?:\/\//i.test(url)) url="https://"+url;
+    await win.webContents.executeJavaScript("window.anjzBrowser.open("+JSON.stringify(url)+")");
+    return "فتحت "+url;
+  }
+  if(action==="search"){
+    const url="https://www.google.com/search?q="+encodeURIComponent(value);
+    await win.webContents.executeJavaScript("window.anjzBrowser.open("+JSON.stringify(url)+")");
+    return "بحثت عن "+value;
+  }
+  const page=await agentPageText();
+  const q = action==="summarize" ? "لخص الصفحة دي في ٥ نقاط بالعربي المصري، من غير مقدمات."
+          : action==="translate" ? "ترجم أهم محتوى الصفحة دي للعربي المصري، من غير شرح."
+          : ("جاوب على السؤال ده من محتوى الصفحة لو موجود، وبالعربي المصري، وباختصار.\nالسؤال: "+value);
+  const body = page ? ("محتوى الصفحة المفتوحة:\n"+page.slice(0,14000)+"\n\n") : "";
+  const ans=await agentGemini(body+q, 800);
+  return String(ans||"").trim() || "مفيش إجابة.";
+}
+
+let agentTimer=null;
+async function pollAgent(){
+  const cfg=agentCfg();
+  if(!cfg.on) return;
+  let list=[];
+  try{
+    const raw=await fetchText(cfg.base+"agent/inbox.json?t="+Date.now());
+    const j=JSON.parse(raw);
+    list=Array.isArray(j)?j:(Array.isArray(j&&j.items)?j.items:[]);
+  }catch(e){ return; }
+  if(!list.length) return;
+  const done=agentCfg().done;
+  for(const it of list){
+    const id=String((it&&it.id)||"").trim();
+    if(!id || done.indexOf(id)!==-1) continue;
+    let out="";
+    srcState.say = String(it.say||it.cmd||"").slice(0,300);
+    try{ out=await agentRunOne(it.say||it.cmd||""); }
+    catch(e){ out="فشل: "+String((e&&e.message)||e); }
+    try{ await tgSend("🤖 "+String(it.say||"").slice(0,200)+"\n\n"+String(out).slice(0,3000)); }catch(e){}
+    srcState.out = String(out).slice(0,600);
+    agentMarkDone(id);
+  }
+}
+function startAgent(){
+  if(agentTimer) clearInterval(agentTimer);
+  agentTimer=setInterval(()=>{ pollAgent().catch(()=>{}); }, 45000);
+  setTimeout(()=>{ pollAgent().catch(()=>{}); }, 7000);
+}
+
+
+/* ================= لوحة التحكم: المصدر والتحديث وقناة الوكيل ================= */
+ipcMain.handle("src:get", () => {
+  const c = readCfg();
+  return {
+    build: BUILD,
+    base: String(c.agentRepo || UPDATE_BASE),
+    agentOn: c.agentOn !== false,
+    remote: srcState.remote,
+    checkedAt: srcState.checkedAt,
+    err: srcState.err,
+    lastSay: srcState.say,
+    lastOut: srcState.out
+  };
+});
+ipcMain.handle("src:set", (event, p) => {
+  const c = readCfg();
+  if (p && typeof p.base === "string" && p.base.trim()) c.agentRepo = p.base.trim();
+  if (p && typeof p.agentOn === "boolean") c.agentOn = p.agentOn;
+  writeCfg(c);
+  return { ok: true };
+});
+ipcMain.handle("src:check", async () => {
+  await checkForUpdate();
+  return { ok: true, remote: srcState.remote, err: srcState.err, build: BUILD };
+});
+ipcMain.handle("src:update", async () => {
+  await checkForUpdate();
+  const applied = applyStagedUpdate();
+  return { ok: true, applied: applied, remote: srcState.remote, err: srcState.err, build: BUILD };
+});
+
+app.whenReady().then(() => { applyStagedUpdate(); loadTasks(); startTaskTimer(); setTimeout(() => { try { startTg(); } catch (e) {} }, 1800); setTimeout(() => { try { startAgent(); } catch (e) {} }, 9000); setTimeout(() => { try { checkForUpdate(); } catch (e) {} }, 12000); });
 
 app.whenReady().then(() => {
   loadWorkspaces();
