@@ -4,9 +4,12 @@
 
 ANJZ is owned and developed by Abdulrhman Salem — original owner and developer.
 
+**الاسم التجاري:** السالم · **Trade name:** Al Salem
+
 ---
 
 - **المالك والمطور:** Abdulrhman Salem (عبدالرحمن سالم)
+- **الاسم التجاري:** السالم (Al Salem)
 - **البداية:** ديسمبر ٢٠٢٦
 - **الترخيص:** ملكية خاصة — كل الحقوق محفوظة. راجع ملف `LICENSE`.
 
