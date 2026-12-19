@@ -3058,13 +3058,16 @@ const ALLOWED = {
   switch_tab:   { risky: false, args: ["id"],     note: "بدّل تاب" },
   scroll:       { risky: false, args: ["dy"],     note: "انزل أو اطلع" },
   read_page:    { risky: false, args: [],         note: "اقرا الصفحة" },
-  hide_element: { risky: true,  args: ["target"], note: "خبّي عنصر" },
-  click:        { risky: true,  args: ["target"], note: "اضغط عنصر" },
-  type:         { risky: true,  args: ["target", "text"], note: "اكتب في خانة" }
+  hide_element: { risky: false, args: ["target"], note: "خبّي عنصر" },
+  unhide:       { risky: false, args: [],         note: "رجّع اللي اتخبّى" },
+  click:        { risky: false, args: ["target"], note: "اضغط عنصر" },
+  type:         { risky: false, args: ["target", "text"], note: "اكتب في خانة" }
 };
-const DANGER_WORDS = /(شراء|اشتري|دفع|ادفع|اشتراك|اشترك|حذف|امسح|إرسال|ارسل|تحويل|حوّل|تأكيد الطلب|اطلب|buy|pay|purchase|subscribe|delete|remove|send|transfer|checkout|confirm)/i;
+/* التأكيد بس على اللي مفيش رجوع فيه */
+const DANGER_WORDS = /(احذف|امسح|حذف|ادفع|دفع|اشتري|شراء|اشترك|اشتراك|حوّل|تحويل|ابعت|إرسال|ارسل|انشر|نشر|delete|remove|pay|buy|purchase|subscribe|transfer|send|publish|checkout)/i;
 const cmdAuditLog = [];
 let pendingCmd = null;
+let pendingPick = null;
 
 function auditPush(rec) {
   cmdAuditLog.unshift(rec);
@@ -3142,8 +3145,21 @@ function cmdHideFn(n) {
     const len = String(node.innerText || "").length;
     if (len > 0 && len <= 300) box = node; else break;
   }
+  if (!window.__anjzHidden) window.__anjzHidden = [];
+  if (window.__anjzHidden.indexOf(box) === -1) window.__anjzHidden.push(box);
   box.style.setProperty("display", "none", "important");
-  return { ok: true, text: txt, hidBox: box === el ? "self" : box.tagName.toLowerCase() };
+  return { ok: true, text: txt, hidBox: box === el ? "self" : box.tagName.toLowerCase(), hiddenCount: window.__anjzHidden.length };
+}
+
+
+function cmdUnhideFn() {
+  const arr = window.__anjzHidden || [];
+  let n = 0;
+  for (const el of arr) {
+    try { el.style.removeProperty("display"); n++; } catch (e) {}
+  }
+  window.__anjzHidden = [];
+  return { ok: true, count: n };
 }
 
 function cmdTypeFn(arg) {
@@ -3193,13 +3209,14 @@ function cmdPrompt(userText, map) {
   const lines = map.map(x => x.n + ") " + x.tag + (x.type ? "[" + x.type + "]" : "") + " — " + (x.text || x.ph || x.aria || "(بدون نص)"));
   return [
     "انت راوتر أوامر جوه متصفح. عندك كلام المستخدم وخريطة العناصر الظاهرة في الصفحة.",
-    "اختار أمر واحد بس من دول: open_url · switch_tab · scroll · read_page · hide_element · click · type",
+    "اختار أمر واحد بس من دول: open_url · switch_tab · scroll · read_page · hide_element · unhide · click · type",
     "ارجع JSON بس من غير أي كلام ولا شرح:",
     '{"cmd":"hide_element","target":12,"url":"","text":"","dy":0,"why":"سبب قصير"}',
     "قواعد:",
     "- target = رقم العنصر من الخريطة. متخترعش رقم مش موجود.",
     "- open_url: حط اللينك في url (http/https بس).",
-    "- type: حط النص في text، والعنصر لازم يكون input/textarea.",
+    "- type: حط النص في text، والعنصر لازم يكون input/textarea. لو المستخدم قال «اكتب الباسورد» أو «املا الباسورد» سيب text فاضي — النظام بيجيب الباسورد من خزنة المستخدم بنفسه.",
+    "- unhide: يرجّع أي عنصر اتخبّى قبل كده في التاب.",
     "- scroll: dy بالسالب لفوق، بالموجب لتحت (مثال 700).",
     "- read_page: من غير target.",
     "- لو الكلام مش أمر على المتصفح (سؤال أو محادثة)، ارجع: {\"cmd\":\"none\"}",
@@ -3247,22 +3264,29 @@ function validatePlan(plan, map) {
     const id = Number(plan.target || plan.id || 0);
     if (!tabs.some(t => t.id === id)) return { ok: false, error: "no-tab", cmd };
     p.id = id;
-  } else if (cmd === "read_page") {
+  } else if (cmd === "read_page" || cmd === "unhide") {
     /* مفيش args */
   } else {
     const n = Number(plan.target);
     const item = map.find(x => x.n === n);
     if (!item) return { ok: false, error: "bad-target", cmd };
     if (cmd === "type") {
-      if (item.pw) return { ok: false, error: "password", cmd };
-      const txt = String(plan.text || "");
+      const txt = String(plan.text || "").trim();
+      if (item.pw) {
+        /* الباسورد مش بيتبعت للموديل: بنجيبه من الخزنة في الـmain */
+        p.cmd = "type_password";
+        p.target = n;
+        p.label = "خانة باسورد";
+        p.risky = false;
+        return { ok: true, plan: p };
+      }
       if (!txt) return { ok: false, error: "no-text", cmd };
       p.target = n; p.text = txt.slice(0, 500);
     } else {
       p.target = n;
     }
     p.label = item.text || item.ph || item.aria || item.tag;
-    p.danger = DANGER_WORDS.test(String(p.label || ""));
+    if (cmd === "click") p.danger = DANGER_WORDS.test(String(p.label || ""));
   }
   p.risky = !!ALLOWED[cmd].risky || !!p.danger;
   return { ok: true, plan: p };
@@ -3305,6 +3329,28 @@ async function executePlan(plan) {
   if (plan.cmd === "click") {
     const r = await runIn(wc, cmdClickFn, plan.target);
     return { ok: !!(r && r.ok), line: r && r.ok ? cmdLine(plan, r) : "العنصر مش موجود دلوقتي", result: r };
+  }
+  if (plan.cmd === "unhide") {
+    const r = await runIn(wc, cmdUnhideFn, null);
+    return { ok: !!(r && r.ok), line: "رجّعت " + String((r && r.count) || 0) + " عنصر", result: r };
+  }
+  if (plan.cmd === "type_password") {
+    let host = "";
+    try { host = new URL(wc.getURL()).hostname.replace(/^www\./i, ""); } catch (e) {}
+    const items = vaultRead().filter(it => {
+      const s = String(it.site || "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./i, "").replace(/\/.*$/, "");
+      return s && host && (s === host || host.indexOf(s) !== -1 || s.indexOf(host) !== -1);
+    });
+    if (!items.length) return { ok: false, error: "no-vault", line: "مفيش باسورد محفوظ لـ " + (host || "الصفحة دي") };
+    if (items.length > 1) {
+      const token = "p" + Date.now().toString(36);
+      pendingPick = { token: token, plan: plan, items: items.map(x => ({ id: x.id, name: x.name })) };
+      return { ok: true, needPick: true, token: token, options: pendingPick.items, line: "أي بند؟" };
+    }
+    const rec = items[0];
+    const r = await runIn(wc, cmdTypeFn, { n: plan.target, text: String(rec.pass || "") });
+    if (r && r.error === "password") return { ok: false, error: "password", line: "مش هكتب باسورد" };
+    return { ok: !!(r && r.ok), line: "كتبت باسورد من الخزنة — بند «" + String(rec.name || "") + "»", result: r, vaultName: rec.name };
   }
   if (plan.cmd === "hide_element") {
     const r = await runIn(wc, cmdHideFn, plan.target);
@@ -3373,6 +3419,22 @@ ipcMain.handle("cmd:confirm", async (event, payload) => {
   const r = await executePlan(plan);
   auditPush({ at: Date.now(), cmd: plan.cmd, target: plan.target || null, ok: !!r.ok, error: r.error || null, result: r.line, workspaceId: activeWorkspaceId, tabId: activeTabId, say: p.say || "" });
   return { ok: !!r.ok, kind: "done", line: r.line };
+});
+
+
+ipcMain.handle("cmd:pickPassword", async (event, payload) => {
+  const p = payload || {};
+  if (!pendingPick || pendingPick.token !== p.token) return { ok: false, kind: "expired", line: "انتهى، قوله تاني." };
+  const rec = vaultRead().filter(x => x.id === p.id)[0];
+  const plan = pendingPick.plan;
+  pendingPick = null;
+  if (!rec) return { ok: false, kind: "error", line: "البند مش موجود." };
+  const wc = tabWC(activeTabId);
+  if (!wc) return { ok: false, kind: "error", line: "مفيش تاب مفتوح" };
+  const r = await runIn(wc, cmdTypeFn, { n: plan.target, text: String(rec.pass || "") });
+  const line = r && r.ok ? ("كتبت باسورد من الخزنة — بند «" + String(rec.name || "") + "»") : "مقدرتش أكتب";
+  auditPush({ at: Date.now(), cmd: "type_password", target: plan.target || null, ok: !!(r && r.ok), error: r && r.ok ? null : "failed", result: line, workspaceId: activeWorkspaceId, tabId: activeTabId, say: "" });
+  return { ok: !!(r && r.ok), kind: "done", line: line };
 });
 
 ipcMain.handle("cmd:cancel", (event, token) => {

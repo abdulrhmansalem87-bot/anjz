@@ -122,6 +122,7 @@ contextBridge.exposeInMainWorld("anjzBrowser", {
   cmdList: () => ipcRenderer.invoke("cmd:list"),
   cmdAsk: payload => ipcRenderer.invoke("cmd:ask", payload),
   cmdConfirm: payload => ipcRenderer.invoke("cmd:confirm", payload),
+  cmdPickPassword: payload => ipcRenderer.invoke("cmd:pickPassword", payload),
   cmdCancel: token => ipcRenderer.invoke("cmd:cancel", token),
   cmdMap: tabId => ipcRenderer.invoke("cmd:map", tabId),
   tabsPreviews: () => ipcRenderer.invoke("tabs:previews"),
