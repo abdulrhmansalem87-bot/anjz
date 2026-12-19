@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld("anjzBrowser", {
 
   /* تكبير/تصغير */
   zoom: delta => ipcRenderer.invoke("browser:zoom", delta),
+  viewMode: mode => ipcRenderer.invoke("browser:view-mode", mode),
 
   /* المحفوظات */
   bookmarksList: () => ipcRenderer.invoke("bookmarks:list"),
@@ -66,6 +67,9 @@ contextBridge.exposeInMainWorld("anjzBrowser", {
   srcSet: p => ipcRenderer.invoke("src:set", p),
   srcCheck: () => ipcRenderer.invoke("src:check"),
   srcUpdate: () => ipcRenderer.invoke("src:update"),
+  reportSend: payload => ipcRenderer.invoke("report:send", payload),
+  srcTest: () => ipcRenderer.invoke("src:test"),
+  ghSet: token => ipcRenderer.invoke("gh:set", token),
   aiAsk: payload => ipcRenderer.invoke("ai:ask", payload),
   voiceTranscribe: payload => ipcRenderer.invoke("voice:transcribe", payload),
   aiRaw: payload => ipcRenderer.invoke("ai:raw", payload),
@@ -85,6 +89,11 @@ contextBridge.exposeInMainWorld("anjzBrowser", {
   tgTest: () => ipcRenderer.invoke("tg:test"),
   themeGet: () => ipcRenderer.invoke("theme:get"),
   themeSet: theme => ipcRenderer.invoke("theme:set", theme),
+  /* الإضافات */
+  extList: wsId => ipcRenderer.invoke("ext:list", wsId),
+  extAdd: wsId => ipcRenderer.invoke("ext:add", wsId),
+  extRemove: (wsId, key) => ipcRenderer.invoke("ext:remove", wsId, key),
+
 
   /* أحداث من العملية الرئيسية */
   onTabsUpdated: callback => {

@@ -204,6 +204,7 @@ nav button:hover{background:var(--surface);color:var(--text)}
 #togglePanel:hover{background:rgba(98,213,194,.22);color:var(--accent)}
 #openInChrome{color:var(--text-soft)}
 #bmWrap{display:flex;align-items:center;gap:6px;position:relative}
+#bmWrap #bmStar{min-width:auto;padding:4px 7px;border:0;background:transparent;font-size:16px;line-height:1}
 #bmStar{min-width:var(--h-ctl);font-size:15px}
 #bmStar.on{color:#f5c451;border-color:rgba(245,196,81,.45);background:rgba(245,196,81,.12)}
 #bmBtn{padding:0 11px}
@@ -347,6 +348,19 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 .tk-easy textarea{width:100%;box-sizing:border-box}
 .tk-easy-row{display:flex;gap:6px}
 .tk-easy-row button{flex:1}
+
+/* أيقونات التبويبات */
+.tab-ic{width:14px;height:14px;border-radius:3px;flex:0 0 auto;margin-inline-end:6px;object-fit:contain}
+.ext-row{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
+.ext-row .ext-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ext-row .ext-meta{font-size:11px;color:var(--muted)}
+.ext-row button{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+.ext-empty{padding:18px;text-align:center;color:var(--muted);font-size:13px}
+
+.ws-served{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 16px}
+.ws-chip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--chrome-2);font-size:12px}
+.serves h2{font-size:13px;color:var(--muted);margin:14px 0 6px;font-weight:600}
+.served-list{margin:0;padding-inline-start:18px;font-size:12.5px;line-height:2;color:var(--text)}
 </style>
 </head>
 <body>
@@ -404,7 +418,9 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 </header>
 
 <div id="cmdBar">
-  <input id="cmdInput" type="text" placeholder="اكتب طلبك بالبلدي — افتح يوتيوب · لخّص الصفحة · ترجمها · ابحث عن سعر عربية · اعمل مهمة رد على العملاء" onkeydown="if(event.key==='Enter')runCmd()">
+  <input id="cmdInput" type="text" placeholder="اكتب طلبك بأي لغة وبأي طريقة — قول اللي إنت عايزه" onkeydown="if(event.key==='Enter')runCmd()">
+  <button id="cmdAttach" type="button" title="ملف" onclick="document.getElementById('cmdFile').click()">📎</button>
+  <input id="cmdFile" type="file" accept="image/*,application/pdf,.txt,.md,.csv,.json" multiple hidden>
   <button id="cmdMic" type="button" title="اتكلم" onclick="startVoiceFor('cmdInput', this)">🎤</button>
   <button id="cmdGo" type="button" onclick="runCmd()">نفّذ</button>
 </div>
@@ -425,16 +441,18 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
   <button onclick="browserAction('back')" title="رجوع" data-i18n-title="nav.back">→</button>
   <button onclick="browserAction('forward')" title="تقدم" data-i18n-title="nav.fwd">←</button>
   <button onclick="browserAction('reload')" title="تحديث (Ctrl+R)" data-i18n-title="nav.reload">↻</button>
-  <div id="bmWrap">
-    <button id="bmStar" type="button" title="احفظ الصفحة" data-i18n-title="nav.save">☆</button>
-  </div>
+  <button id="viewBtn" type="button" title="بدّل بين شكل الموبايل وشكل الكمبيوتر" onclick="toggleViewMode()">موبايل</button>
   <div class="address">
     <input id="url" type="text" placeholder="اكتب عنوان الموقع أو ابحث..." data-i18n-ph="nav.ph" onkeydown="if(event.key==='Enter')openSite(event.ctrlKey||event.metaKey)">
+    <div id="bmWrap">
+      <button id="bmStar" type="button" title="احفظ الصفحة" data-i18n-title="nav.save">☆</button>
+    </div>
     <button id="micBtn" type="button" title="اكتب بالصوت" onclick="startVoiceFor('url', this)">🎤</button>
     <button onclick="openSite()" data-i18n="nav.go">انتقال</button>
   </div>
   <button id="qaBtn" type="button" title="أدوات الصفحة: لخّص · ترجم · المهم" onclick="setPanel(true)">⚡</button>
   <button id="toolsBtn" type="button" title="كل الأدوات في مكان واحد">الأدوات</button>
+  <button id="extBtn" type="button" title="الإضافات — ضيف إضافة كروم من فولدر">الإضافات<span class="m-val" id="extCount">0</span></button>
   <button id="togglePanel" type="button" title="المساعد (Ctrl+Shift+A)" data-i18n="nav.assistant">المساعد</button>
 </nav>
 
@@ -467,6 +485,27 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
         <button id="tgClear" type="button" style="border:1px solid var(--line);background:transparent;border-radius:8px;padding:9px 14px;color:var(--text-soft)" data-i18n="key.clear">مسح</button>
       </div>
       <div id="tgMsg" style="margin-top:10px;font-size:12px;color:var(--accent)"></div>
+    </div>
+  </div>
+</div>
+
+<div id="extBox" class="modal-back" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <b>الإضافات</b>
+      <button id="extClose" class="icon-btn" type="button" title="إغلاق">×</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12px;color:var(--muted);margin:0 0 6px">
+        كل مساحة ليها إضافاتها. الإضافة فولدر فيه <code>manifest.json</code>، وبتشتغل على المساحة اللي انت فيها بس.
+      </p>
+      <p id="extWs" style="font-size:12px;color:var(--accent);margin:0 0 10px"></p>
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <button id="extAdd" type="button" style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer">ضيف إضافة من فولدر</button>
+        <button id="extReload" type="button" style="padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer">تحديث</button>
+      </div>
+      <div id="extOut" class="ext-empty">لسه مفيش إضافات.</div>
+      <div id="extList"></div>
     </div>
   </div>
 </div>
@@ -735,8 +774,20 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
       </div>
       <div class="card">
         <h3 data-i18n="c3.t">مساحة العمل</h3>
-        <p data-i18n="c3.p">إدارة العملاء والمهام والتقارير في مكان واحد.</p>
+        <p data-i18n="c3.p">كل شغل في مساحة لوحده، ولكل مساحة إضافاتها وحساباتها.</p>
       </div>
+    </section>
+
+    <section class="serves">
+      <h2>بيخدم إيه</h2>
+      <div id="wsServed" class="ws-served">—</div>
+      <h2>بيخدم مين</h2>
+      <ul class="served-list">
+        <li><b>جيمنج</b> — قنوات الألعاب والمشاهدين والمحتوى.</li>
+        <li><b>ريادة أعمال</b> — منتجات رقمية، متجر، وعروض بتتبيع.</li>
+        <li><b>ردود</b> — عملاء واتساب وماسنجر ومتابعين الصفحات.</li>
+        <li><b>الشغل الميداني</b> — معارض العربيات والشركات اللي بتتعامل معاها.</li>
+      </ul>
     </section>
 
     <section class="steps">
@@ -934,6 +985,112 @@ async function openSite(forceCom){
 }
 
 /* ---------- شريط الأوامر ---------- */
+
+/* مرفقات الأمر: صور بتتبعت مع الطلب */
+let cmdImages=[];
+function renderCmdChips(){
+  let box=document.getElementById("cmdChips");
+  if(!box){
+    box=document.createElement("div"); box.id="cmdChips";
+    box.style.cssText="display:flex;gap:6px;flex-wrap:wrap;padding:4px 10px;direction:rtl";
+    const bar=document.getElementById("cmdBar");
+    if(bar&&bar.parentElement) bar.parentElement.insertBefore(box, bar.nextSibling);
+  }
+  box.innerHTML="";
+  cmdImages.forEach(function(im,i){
+    const chip=document.createElement("span");
+    chip.style.cssText="display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:2px 8px;font-size:11px";
+    const t=document.createElement("span"); t.textContent=(im.name||("ملف "+(i+1))).slice(0,22);
+    const x=document.createElement("button"); x.type="button"; x.textContent="✕";
+    x.style.cssText="border:0;background:transparent;color:inherit;cursor:pointer;font-size:11px";
+    x.addEventListener("click",function(){ cmdImages.splice(i,1); renderCmdChips(); });
+    chip.appendChild(t); chip.appendChild(x); box.appendChild(chip);
+  });
+  box.style.display = cmdImages.length ? "flex" : "none";
+}
+function fileToImage(file){
+  return new Promise(function(res,rej){
+    const fr=new FileReader();
+    const isText = /^text\/|json|csv|markdown/.test(file.type||"") || /\.(txt|md|csv|json)$/i.test(file.name||"");
+    fr.onload=function(){
+      const r=String(fr.result||"");
+      if(isText){ res({kind:"text", mime:file.type||"text/plain", text:r, name:file.name||""}); return; }
+      res({kind:"bin", mime:file.type||"application/octet-stream", data:r.slice(r.indexOf(",")+1), name:file.name||""});
+    };
+    fr.onerror=rej;
+    if(isText) fr.readAsText(file); else fr.readAsDataURL(file);
+  });
+}
+try{
+  document.getElementById("cmdFile").addEventListener("change",async function(ev){
+    const fs=Array.from(ev.target.files||[]).slice(0,4);
+    for(const f of fs){ try{ cmdImages.push(await fileToImage(f)); }catch(e){} }
+    ev.target.value=""; renderCmdChips();
+  });
+  const ci=document.getElementById("cmdInput");
+  ci.addEventListener("paste",async function(ev){
+    const items=Array.from((ev.clipboardData&&ev.clipboardData.items)||[]);
+    const imgs=items.filter(function(it){ return it.type&&it.type.indexOf("image/")===0; });
+    if(!imgs.length) return;
+    ev.preventDefault();
+    for(const it of imgs.slice(0,4)){
+      const f=it.getAsFile(); if(!f) continue;
+      try{ cmdImages.push(await fileToImage(f)); }catch(e){}
+    }
+    renderCmdChips();
+  });
+}catch(e){}
+
+
+/* فتح صفحة مع إظهار الفشل — مفيش فشل صامت */
+async function openSafe(addr){
+  const a=String(addr||"").trim();
+  if(!a){ topSay("مفيش عنوان أفتحه", 6000); return false; }
+  try{
+    const r=await window.anjzBrowser.open(a);
+    if(r===false||(r&&r.ok===false)){ topSay("مقدرتش أفتح "+a.slice(0,40)+" — "+String((r&&(r.error||r.message))||"المتصفح رفض العنوان"), 12000); return false; }
+    return true;
+  }catch(e){
+    topSay("مقدرتش أفتح "+a.slice(0,40)+" — "+String((e&&e.message)||e), 12000);
+    return false;
+  }
+}
+
+function topSay(msg, ms){
+  try{
+    const top=document.getElementById("micStatus");
+    if(!top) return;
+    top.textContent=String(msg||"").slice(0,90);
+    top.style.display = msg ? "block" : "none";
+    clearTimeout(topSay._t);
+    if(msg) topSay._t=setTimeout(function(){ top.style.display="none"; }, ms||8000);
+  }catch(e){}
+}
+
+
+/* راوتر محلي: الحالات الواضحة تتنفذ فورًا من غير ما تسأل موديل */
+function localRoute(text){
+  const t=String(text||"").trim();
+  if(!t) return null;
+  if(/رسايل|رسائل|محادثات|وارد|المفتوحة/.test(t)) return {action:"inbox", value:""};
+  let m=t.match(/^(?:افتح|روح|يلا)\s+(.+)$/);
+  if(m){
+    const v=m[1].trim();
+    if(/^https?:\/\//i.test(v) || /^[\w-]+(\.[\w-]+)+/.test(v)) return {action:"open", value:v};
+    const SITES={"يوتيوب":"https://www.youtube.com","جوجل":"https://www.google.com","فيسبوك":"https://www.facebook.com","فيس":"https://www.facebook.com","واتساب":"https://web.whatsapp.com","انستجرام":"https://www.instagram.com","انستقرام":"https://www.instagram.com","تيك توك":"https://www.tiktok.com","تيكتوك":"https://www.tiktok.com","تليجرام":"https://web.telegram.org","تلجرام":"https://web.telegram.org","جيميل":"https://mail.google.com","اميل":"https://mail.google.com","ايميل":"https://mail.google.com","درايف":"https://drive.google.com","يوتيوب ستوديو":"https://studio.youtube.com","ستوديو":"https://studio.youtube.com","جوجل درايف":"https://drive.google.com","خرايط":"https://maps.google.com","خريطة":"https://maps.google.com","امازون":"https://www.amazon.eg","نون":"https://www.noon.com/egypt-ar/","جوميا":"https://www.jumia.com.eg","لينكدان":"https://www.linkedin.com","تويتر":"https://x.com","اكس":"https://x.com","ريديت":"https://www.reddit.com","بين":"https://www.bing.com"};
+    const key=v.replace(/\s+/g," ").trim();
+    if(SITES[key]) return {action:"open", value:SITES[key]};
+    for(const k in SITES){ if(key===k||key===k+" نت"||key==="موقع "+k) return {action:"open", value:SITES[k]}; }
+  }
+  const url=t.match(/https?:\/\/[^\s]+/);
+  if(url) return {action:"open", value:url[0]};
+  if(/^(لخص|تلخيص|ملخص)/.test(t) || /لخص\s|لخص$/.test(t)) return {action:"summarize", value:""};
+  if(/^(ترجم|ترجمة)/.test(t) || /ترجم\s|ترجم$/.test(t)) return {action:"translate", value:""};
+  m=t.match(/^(?:ابحث|دور)\s+(?:عن\s+|على\s+)?(.+)$/);
+  if(m) return {action:"search", value:m[1].trim()};
+  return null;
+}
+
 async function runCmd(){
   const inp=document.getElementById("cmdInput");
   const msg=document.getElementById("cmdMsg");
@@ -941,12 +1098,27 @@ async function runCmd(){
   const text=(inp&&inp.value||"").trim();
   if(!text) return;
   if(msg) msg.textContent="بيفهم طلبك...";
+  topSay("بيفهم طلبك...", 20000);
   if(go) go.disabled=true;
+  const _re=()=>{ if(go) go.disabled=false; };
+
+  const local=localRoute(text);
+  if(local){
+    const lj=local;
+    if(msg) msg.textContent="فهمت على طول.";
+    if(inp) inp.value="";
+    if(lj.action==="inbox"){ topSay("بفتح المحادثات وأقراها... دقيقة", 120000); try{ const b=document.getElementById("inboxBtn"); if(b) b.click(); }catch(e){} return _re(); }
+    if(lj.action==="open"){ topSay("بفتح "+String(lj.value).slice(0,40), 8000); const _o=await openSafe(lj.value); if(!_o) return _re(); return _re(); }
+    if(lj.action==="search"){ topSay("ببحث...", 20000); await openSafe("https://www.google.com/search?q="+encodeURIComponent(lj.value)); return _re(); }
+    if(lj.action==="summarize"){ topSay("بقرا الصفحة وألخص...", 60000); quickAsk("لخص الصفحة دي في ٥ نقاط بالعربي المصري، من غير مقدمات."); return _re(); }
+    if(lj.action==="translate"){ topSay("بقرا الصفحة وأترجم...", 60000); quickAsk("ترجم الصفحة دي للعربي المصري سطر بسطر، من غير شرح."); return _re(); }
+  }
 
   const ask=[
-    "انت راوتر أوامر جوه متصفح. المستخدم كتب طلب بالعامية المصرية. اختار فعل واحد بس وارجع JSON بس من غير أي كلام قبله أو بعده.",
+    "انت راوتر أوامر جوه متصفح. المستخدم ممكن يكتب بأي لغة أو بأي طريقة — عربي فصحى، عامية، إنجليزي، أو كلام مكسر. افهم المقصود واختار فعل واحد بس وارجع JSON بس من غير أي كلام قبله أو بعده.",
     '{"action":"open|search|ask|summarize|translate|task","value":""}',
     "open: يفتح موقع معروف — value = العنوان زي youtube.com",
+    "inbox: يقرا المحادثات المفتوحة ويقول كام واحدة وكل واحد عايز ايه — value = فاضي. استخدمه لو الطلب عن الرسايل المفتوحة أو الوارد أو \"الناس عايزة ايه\".",
     "search: بحث في جوجل — value = كلمات البحث",
     "summarize: يلخص الصفحة المفتوحة — value = فاضي",
     "translate: يترجم الصفحة المفتوحة للعربي — value = فاضي",
@@ -958,8 +1130,9 @@ async function runCmd(){
   ].join("\n");
 
   let r=null;
-  try{ r=await window.anjzBrowser.aiRaw({q:ask}); }catch(e){ r=null; }
-  if(go) go.disabled=false;
+  try{ r=await window.anjzBrowser.aiRaw({q:ask}); }
+  catch(e){ r=null; }
+  finally{ if(go) go.disabled=false; }
 
   let j=null;
   if(r&&r.ok){
@@ -967,16 +1140,23 @@ async function runCmd(){
     const a=raw.indexOf("{"), b=raw.lastIndexOf("}");
     if(a!==-1&&b>a){ try{ j=JSON.parse(raw.slice(a,b+1)); }catch(e){ j=null; } }
   }
-  const action=(j&&j.action)||"ask";
+  let action=(j&&j.action)||"ask";
+  /* أي طلب فيه رسايل/محادثات/وارد → الوارد على طول، مش تخمين موديل */
+  if(/رسايل|رسائل|محادثات|وارد|المفتوحة|عايزين يقولوا|الناس عايزة|عاوزين يقولوا/.test(text)) action="inbox";
   const value=String((j&&j.value)||text).trim();
-  const label={open:"أفتح موقع",search:"أبحث",summarize:"ألخص الصفحة",translate:"أترجم الصفحة",ask:"أسأل عن الصفحة",task:"أعمل مهمة"}[action]||"أسأل";
+  const label={open:"أفتح موقع",search:"أبحث",inbox:"أقرا الرسايل المفتوحة",summarize:"ألخص الصفحة",translate:"أترجم الصفحة",ask:"أسأل عن الصفحة",task:"أعمل مهمة"}[action]||"أسأل";
   if(msg) msg.textContent="فهمت: "+label+(value?" — "+value:"");
   if(inp) inp.value="";
 
-  if(action==="open"){ try{ await window.anjzBrowser.open(value); }catch(e){} return; }
-  if(action==="search"){ try{ await window.anjzBrowser.open("https://www.google.com/search?q="+encodeURIComponent(value)); }catch(e){} return; }
-  if(action==="summarize"){ quickAsk("لخص الصفحة دي في ٥ نقاط بالعربي المصري، من غير مقدمات."); return; }
-  if(action==="translate"){ quickAsk("ترجم الصفحة دي للعربي المصري سطر بسطر، من غير شرح."); return; }
+  if(action==="inbox"){
+    topSay("بفتح المحادثات وأقراها... دقيقة", 120000);
+    try{ const b=document.getElementById("inboxBtn"); if(b) b.click(); }catch(e){}
+    return _re();
+  }
+  if(action==="open"){ topSay("بفتح "+String(value).slice(0,40), 8000); await openSafe(value); return _re(); }
+  if(action==="search"){ await openSafe("https://www.google.com/search?q="+encodeURIComponent(value)); return _re(); }
+  if(action==="summarize"){ topSay("بقرا الصفحة وألخص...", 60000); quickAsk("لخص الصفحة دي في ٥ نقاط بالعربي المصري، من غير مقدمات."); return _re(); }
+  if(action==="translate"){ topSay("بقرا الصفحة وأترجم...", 60000); quickAsk("ترجم الصفحة دي للعربي المصري سطر بسطر، من غير شرح."); return _re(); }
   if(action==="task"){
     const box=document.getElementById("toolsBox");
     if(box) box.hidden=false;
@@ -984,9 +1164,10 @@ async function runCmd(){
     if(wb) wb.click();
     const plain=document.getElementById("tkPlain");
     if(plain){ plain.value=value; plain.scrollIntoView({block:"center"}); plain.focus(); }
-    return;
+    return _re();
   }
-  quickAsk(value);
+  topSay("بفكر في سؤالك...", 60000);
+  quickAsk(value); _re();
 }
 
 /* ---------- الكتابة بالصوت ---------- */
@@ -1038,6 +1219,13 @@ function micDetail(title, body, actionLabel, onAction){
     row.lastChild.textContent="إغلاق";
   }));
   if(actionLabel) row.appendChild(mk(actionLabel,()=>{ close(); try{ onAction&&onAction(); }catch(e){} },true));
+  const sendBtn=mk("أرسل لنا المشكلة",async()=>{
+    sendBtn.disabled=true; sendBtn.textContent="بيبعت...";
+    let r=null;
+    try{ r=await window.anjzBrowser.reportSend({text:title+"\n\n"+body}); }catch(e){ r=null; }
+    sendBtn.textContent = (r&&r.ok) ? "اتبعتت ✓" : "مقدرتش أبعت";
+  },true);
+  row.appendChild(sendBtn);
   row.appendChild(mk("إغلاق",close,false));
   box.appendChild(t); box.appendChild(b); box.appendChild(row);
   wrap.appendChild(box);
@@ -1181,9 +1369,14 @@ async function startVoiceFor(targetId, btnEl){
     micChunks=[];
     if(size<1200){ micSay("التسجيل طلع "+size+" بايت بس — المايك مش بيسجل صوت. اتأكد إنه مش مكتوم.",{sticky:true}); return; }
     micSay("سجلت "+(size/1024).toFixed(0)+" كيلو — بحوّل...",{sticky:true});
+    const convGuard=setTimeout(function(){
+      micSay("التحويل واخد وقت — لو طول أكتر من دقيقة فيه مشكلة في المفتاح", {sticky:true, action:"التفاصيل",
+        onAction:function(){ micDetail("التحويل واقف", "الصوت اتسجل ("+size+" بايت) بس الرد مارجعش في ٦٠ ثانية.\n\nغالبًا المفتاح مش متفعّل على موديلات الصوت.", null, null); }});
+    }, 60000);
     let r=null;
     try{ const b64=await blobToB64(blob); r=await window.anjzBrowser.voiceTranscribe({data:b64,mime:type}); }
     catch(e){ r={ok:false,error:String((e&&e.message)||e)}; }
+    clearTimeout(convGuard);
     if(!r||!r.ok){
       const err=String((r&&r.error)||"");
       if(err==="no-key"){
@@ -1197,7 +1390,8 @@ async function startVoiceFor(targetId, btnEl){
     }
     const txt=String(r.text||"").trim();
     if(!txt){ micSay("التحويل رجع فاضي — اتكلم أقرب للمايك وجرّب تاني.",{sticky:true}); return; }
-    target.value=txt;
+    const prev=String(target.value||"").trim();
+    target.value = prev ? (prev + " " + txt) : txt;
     try{ target.dispatchEvent(new Event("input",{bubbles:true})); }catch(e){}
     target.focus();
     micSay("اتكتب ✓",{ms:2500});
@@ -1300,6 +1494,52 @@ async function openControlPanel(){
     box.appendChild(ctrlLine("آخر أمر", String(r.lastSay).slice(0,50)));
     box.appendChild(ctrlLine("آخر نتيجة", String(r.lastOut||"—").slice(0,50)));
   }
+
+  /* توكن جيتهاب: يخلي البرنامج يرجّع نتيجة كل أمر على الريبو */
+  const ghl=document.createElement("div");
+  ghl.textContent = r.hasGh ? "توكن جيتهاب: مضبوط ✓" : "توكن جيتهاب (عشان أشوف نتيجة كل أمر بنفسي)";
+  ghl.style.cssText="font-size:12px;opacity:.65;margin:14px 0 5px";
+  box.appendChild(ghl);
+  const ghi=document.createElement("input");
+  ghi.type="password"; ghi.placeholder="ghp_...";
+  ghi.style.cssText="width:100%;box-sizing:border-box;background:transparent;border:1px solid var(--line,#2b3138);border-radius:8px;padding:7px 10px;color:inherit;font-size:12px;direction:ltr";
+  box.appendChild(ghi);
+  const ghb=document.createElement("button");
+  ghb.type="button"; ghb.textContent="احفظ التوكن";
+  ghb.style.cssText="margin-top:8px;border:1px solid var(--line,#2b3138);background:transparent;color:inherit;border-radius:8px;padding:5px 14px;cursor:pointer;font-size:12px";
+  ghb.addEventListener("click",async()=>{
+    const v=String(ghi.value||"").trim();
+    if(!v) return;
+    const x=await window.anjzBrowser.ghSet(v).catch(()=>null);
+    ghl.textContent = (x&&x.has) ? "توكن جيتهاب: مضبوط ✓" : "التوكن مش اتحفظ";
+    ghi.value="";
+  });
+  box.appendChild(ghb);
+
+  const testRow=document.createElement("div");
+  testRow.style.cssText="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center";
+  const testBtn=document.createElement("button");
+  testBtn.type="button"; testBtn.textContent="اختبر القناة الآن";
+  testBtn.style.cssText="border:1px solid #12b886;background:transparent;color:#12b886;border-radius:8px;padding:6px 14px;cursor:pointer;font-size:12px";
+  const testOut=document.createElement("div");
+  testOut.style.cssText="font-size:12px;line-height:1.9;opacity:.85;margin-top:6px;white-space:pre-wrap";
+  testBtn.addEventListener("click",async()=>{
+    testBtn.disabled=true; testOut.textContent="بيفحص...";
+    const t=await window.anjzBrowser.srcTest().catch(()=>null);
+    testBtn.disabled=false;
+    if(!t){ testOut.textContent="مقدرتش أفحص."; return; }
+    testOut.textContent =
+      "القناة: "+(t.on?"شغالة":"مقفولة")+"\n"+
+      "المصدر: "+t.base+"\n"+
+      "قرأ: "+(t.bytes||0)+" حرف · أوامر: "+(t.items===null?"—":t.items)+"\n"+
+      "النتيجة: "+(t.note||"—")+
+      (t.say?("\nآخر أمر: "+t.say):"")+
+      (t.out?("\nآخر رد: "+String(t.out).slice(0,200)):"")+
+      (t.where?("\nالرجوع: "+String(t.where).slice(0,120)):"");
+  });
+  testRow.appendChild(testBtn);
+  box.appendChild(testRow);
+  box.appendChild(testOut);
 
   const close=document.createElement("button");
   close.type="button"; close.textContent="إغلاق";
@@ -1501,6 +1741,16 @@ function closeMenu(){ wsMenu.hidden=true; }
 const MODE_LABELS={get personal(){return MODE_I18N[LANG].personal;},get work(){return MODE_I18N[LANG].work;},get gaming(){return MODE_I18N[LANG].gaming;}};
 
 function renderWorkspaces(list,activeId){
+  try{
+    const box=document.getElementById("wsServed");
+    if(box){
+      const names=(list||[]).map(w=>w.name).filter(Boolean);
+      box.innerHTML="";
+      if(!names.length){ box.textContent="—"; }
+      names.forEach(function(n){ const s=document.createElement("span"); s.className="ws-chip"; s.textContent=n; box.appendChild(s); });
+    }
+  }catch(e){}
+
   wsItems=list||[];
   wsActive=activeId||null;
 
@@ -1694,6 +1944,12 @@ function showError(box,current){
 function renderTabs(data){
   tabs=data.tabs||[];
   activeTabId=data.activeTabId;
+  try{
+    const _at=(data.tabs||[]).find(t=>t.id===activeTabId);
+    window.__tabMode=(_at&&_at.mode)||"desktop";
+    const _vb=document.getElementById("viewBtn");
+    if(_vb) _vb.textContent = (window.__tabMode==="mobile" ? "كمبيوتر" : "موبايل");
+  }catch(e){}
   renderWorkspaces(data.workspaces,data.activeWorkspaceId);
 
   const bar=document.getElementById("tabs");
@@ -1701,6 +1957,13 @@ function renderTabs(data){
   tabs.forEach(tab=>{
     const item=document.createElement("div");
     item.className="tab"+(tab.id===activeTabId?" active":"");
+    const ic=document.createElement("img");
+    ic.className="tab-ic";
+    ic.alt="";
+    ic.referrerPolicy="no-referrer";
+    if(tab.favicon){ ic.src=tab.favicon; ic.onerror=function(){ this.style.visibility="hidden"; }; }
+    else { ic.style.visibility="hidden"; }
+    item.appendChild(ic);
     const title=document.createElement("span");
     title.className="tab-title";
     title.textContent=tab.title||t("cap.newtab");
@@ -2019,9 +2282,21 @@ document.getElementById("inboxBtn").addEventListener("click",async()=>{
   inboxBox.hidden=false;
   inboxHead.style.whiteSpace="pre-line";
   inboxList.innerHTML="";
-  inboxHead.textContent="بفتح المحادثات وأقراها... ده بياخد دقيقة تقريباً.";
+  inboxHead.textContent="بفتح المحادثات وأقراها... 0 ثانية";
+  const t0=Date.now();
+  const tick=setInterval(function(){
+    const s=Math.round((Date.now()-t0)/1000);
+    inboxHead.textContent="بفتح المحادثات وأقراها... "+s+" ثانية";
+    topSay("بقرا المحادثات... "+s+" ثانية", 200000);
+  }, 1000);
   let r=null;
-  try{ r=await window.anjzBrowser.inboxSummary(12); }catch(e){ r={ok:false,error:String(e)}; }
+  try{
+    r=await Promise.race([
+      window.anjzBrowser.inboxSummary(12),
+      new Promise(function(res){ setTimeout(function(){ res({ok:false,error:"خد أكتر من ٣ دقايق — الصفحة يمكن مش مفتوحة على واتساب"}); }, 180000); })
+    ]);
+  }catch(e){ r={ok:false,error:String(e)}; }
+  clearInterval(tick);
   renderInbox(r);
 });
 document.getElementById("inboxClose").addEventListener("click",()=>{ inboxBox.hidden=true; });
@@ -2212,9 +2487,9 @@ const I18N={
     "nav.assistant":"المساعد","ws.title":"مساحة العمل",
     "tab.new":"+ تبويب جديد","tab.newtip":"تبويب جديد (Ctrl+T)","tab.close":"إغلاق التبويب",
     "w.h1":"أهلاً بك في ANJZ","w.p":"مساحة عمل ذكية تجمع التصفح وإدارة الأعمال والمساعد الذكي في مكان واحد.",
-    "c1.t":"المتصفح","c1.p":"افتح المواقع وتصفح الإنترنت من داخل ANJZ.",
-    "c2.t":"المساعد الذكي","c2.p":"مساحة مخصصة لفهم الصفحات ومساعدتك في مهامك.",
-    "c3.t":"مساحة العمل","c3.p":"إدارة العملاء والمهام والتقارير في مكان واحد.",
+    "c1.t":"المتصفح","c1.p":"افتح المواقع زي كروم، وبكل تبويب أيقونته، ووضع موبايل أو كمبيوتر.",
+    "c2.t":"المساعد الذكي","c2.p":"يقرا الصفحة اللي قدامك، يلخصها، يترجمها، ويكتب لك الرد.",
+    "c3.t":"مساحة العمل","c3.p":"كل شغل في مساحة لوحده، ولكل مساحة إضافاتها وحساباتها.",
     "st.h":"ابدأ من هنا",
     "st.1":"اكتب عنوان موقع في الشريط فوق واضغط Enter — الصفحة تفتح جوه أنجز.",
     "st.2":"اضغط «المساعد» على اليسار، وبعدها «اقرأ الصفحة» — نص الصفحة يظهر لك في اللوحة.",
@@ -2363,7 +2638,11 @@ async function askAI(){
     }catch(e){}
   }
   let r=null;
-  try{ r=await window.anjzBrowser.aiAsk({q:q,page:page}); }catch(err){ r=null; }
+  const binParts=cmdImages.filter(function(x){ return x.kind!=="text"; }).map(function(x){ return {mime:x.mime, data:x.data}; });
+  const txtParts=cmdImages.filter(function(x){ return x.kind==="text"; }).map(function(x){ return "\n\n[ملف: "+x.name+"]\n"+String(x.text||"").slice(0,6000); }).join("");
+  const qFinal = q + txtParts;
+  try{ r=await window.anjzBrowser.aiAsk({q:qFinal,page:page,images:binParts}); }catch(err){ r=null; }
+  if(cmdImages.length){ cmdImages=[]; try{ renderCmdChips(); }catch(e){} }
   chatBusy=false; chatSend.disabled=false;
   if(!r||!r.ok){
     pending.className="msg ai err";
@@ -2814,6 +3093,86 @@ const observer=new ResizeObserver(reportLayout);
 ["header","#tabs","nav"].forEach(selector=>observer.observe(document.querySelector(selector)));
 reportLayout();
 applyLang();
+
+/* ---------- الإضافات ---------- */
+const extBox=document.getElementById("extBox");
+const extBtn=document.getElementById("extBtn");
+const extCount=document.getElementById("extCount");
+const extListEl=document.getElementById("extList");
+const extOut=document.getElementById("extOut");
+
+function extSay(msg){ if(extOut){ extOut.textContent=msg; extOut.style.display=msg?"block":"none"; } }
+
+async function renderExts(){
+  let list=[], wsName="";
+  try{
+    const r=await window.anjzBrowser.extList("");
+    if(Array.isArray(r)) list=r;
+    else if(r&&Array.isArray(r.items)){ list=r.items; wsName=r.workspace||""; }
+  }catch(e){ list=[]; }
+  if(!Array.isArray(list)) list=[];
+  const wsEl=document.getElementById("extWs");
+  if(wsEl) wsEl.textContent = wsName ? ("مساحة: "+wsName) : "";
+  if(extCount) extCount.textContent=String(list.length);
+  if(!extListEl) return;
+  extListEl.innerHTML="";
+  if(!list.length){ extSay("لسه مفيش إضافات."); return; }
+  extSay("");
+  list.forEach(function(ex){
+    const row=document.createElement("div");
+    row.className="ext-row";
+    const nm=document.createElement("div");
+    nm.className="ext-name";
+    nm.textContent=ex.name||ex.path||"?";
+    const meta=document.createElement("div");
+    meta.className="ext-meta";
+    meta.textContent=(ex.version?("v"+ex.version+" · "):"")+(ex.missing?"الفولدر مش موجود":"محمّلة");
+    const col=document.createElement("div");
+    col.appendChild(nm); col.appendChild(meta);
+    row.appendChild(col);
+    const rm=document.createElement("button");
+    rm.type="button"; rm.textContent="شيل";
+    rm.onclick=async function(){
+      rm.disabled=true; rm.textContent="...";
+      try{ const r=await window.anjzBrowser.extRemove("", ex.id||ex.path); if(r&&r.ok===false){ rm.textContent="فشل"; } }
+      catch(e){ rm.textContent="فشل"; }
+      await renderExts();
+    };
+    row.appendChild(rm);
+    extListEl.appendChild(row);
+  });
+}
+
+async function addExt(){
+  const btn=document.getElementById("extAdd");
+  if(btn){ btn.disabled=true; btn.textContent="بيفتح الاختيار..."; }
+  try{
+    const r=await window.anjzBrowser.extAdd("");
+    if(!r||r.ok===false){
+      const e=String((r&&r.error)||"");
+      extSay(e==="canceled" ? "لغيت." : ("مقدرتش أضيفها — "+e));
+    } else {
+      extSay("اتضافت ✓ (هتشتغل بعد ما تفتح تبويب جديد)");
+    }
+  }catch(e){ extSay("مقدرتش أضيفها — "+((e&&e.message)||e)); }
+  if(btn){ btn.disabled=false; btn.textContent="ضيف إضافة من فولدر"; }
+  await renderExts();
+}
+
+if(extBtn) extBtn.onclick=function(){ if(extBox){ extBox.hidden=false; } try{ window.anjzBrowser.setModal(true); }catch(e){} renderExts(); };
+if(document.getElementById("extClose")) document.getElementById("extClose").onclick=function(){ if(extBox) extBox.hidden=true; try{ window.anjzBrowser.setModal(false); }catch(e){} };
+if(document.getElementById("extAdd")) document.getElementById("extAdd").onclick=addExt;
+if(document.getElementById("extReload")) document.getElementById("extReload").onclick=renderExts;
+setTimeout(function(){ try{ renderExts(); }catch(e){} }, 1200);
+
+function toggleViewMode(){
+  const cur=window.__tabMode||"desktop";
+  const next=cur==="mobile"?"desktop":"mobile";
+  const b=document.getElementById("viewBtn");
+  if(b){ b.disabled=true; b.textContent="بيغيّر..."; }
+  try{ window.anjzBrowser.viewMode(next); }catch(e){}
+  setTimeout(function(){ if(b) b.disabled=false; },1500);
+}
 </script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, Menu, nativeTheme, shell } = require("electron");
+const { app, BrowserWindow, WebContentsView, ipcMain, Menu, nativeTheme, shell, dialog, session } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const https = require("https");
@@ -14,6 +14,11 @@ const CHROME_UA =
 
 app.userAgentFallback = CHROME_UA;
 
+/* وضع الموبايل — للمواقع اللي بتمنع النسخة المكتبية */
+const MOBILE_UA =
+  "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
+  "Chrome/" + CHROME_VERSION + " Mobile Safari/537.36";
+
 const BLANK_URL = "about:blank";
 const TITLEBAR_HEIGHT = 44;
 const DEFAULT_TOP = TITLEBAR_HEIGHT + 45 + 55;
@@ -24,6 +29,7 @@ const SYMBOL_COLOR = "#e8edf5";
 const PANEL_MIN = 280;
 const PANEL_MAX = 600;
 const MAX_PAGE_TEXT = 20000;
+const AI_PAGE_TEXT = 7000;
 const MAX_WORKSPACES = 10;
 const WORKSPACE_ID_PATTERN = /^[a-z0-9-]{1,40}$/;
 
@@ -452,16 +458,18 @@ function layoutViews() {
 
     const show = shouldShow(tab);
     tab.view.setVisible(show);
-    tab.view.setBounds(
-      show
-        ? {
-            x: left,
-            y: top,
-            width: Math.max(0, width - left),
-            height: Math.max(0, height - top)
-          }
-        : { x: left, y: top, width: 0, height: 0 }
-    );
+    let box = { x: left, y: top, width: 0, height: 0 };
+    if (show) {
+      const fullW = Math.max(0, width - left);
+      const fullH = Math.max(0, height - top);
+      if (tab.mode === "mobile") {
+        const w = Math.min(430, fullW);
+        box = { x: left + Math.floor((fullW - w) / 2), y: top, width: w, height: fullH };
+      } else {
+        box = { x: left, y: top, width: fullW, height: fullH };
+      }
+    }
+    tab.view.setBounds(box);
   }
 }
 
@@ -482,7 +490,9 @@ function sendTabs() {
           id: tab.id,
           title: blank ? "تبويب جديد" : (wc.getTitle() || url),
           url: blank ? "" : url,
-          error: tab.error || null
+          error: tab.error || null,
+          favicon: tab.favicon || null,
+          mode: tab.mode || "desktop"
         };
       }),
     activeTabId,
@@ -736,12 +746,19 @@ async function createTab(address = BLANK_URL, workspaceId = activeWorkspaceId) {
 
   win.contentView.addChildView(view);
 
-  const tab = { id, view, error: null, workspaceId };
+  const tab = { id, view, error: null, workspaceId, mode: "desktop", favicon: null };
   tabs.push(tab);
   lastActiveTab.set(workspaceId, id);
   if (workspaceId === activeWorkspaceId) activeTabId = id;
 
   const wc = view.webContents;
+
+  wc.on("page-favicon-updated", (_e, icons) => {
+    try {
+      tab.favicon = (icons && icons.length) ? String(icons[0]) : null;
+      sendTabs();
+    } catch (e) {}
+  });
 
   wc.setWindowOpenHandler(({ url: targetUrl }) => {
     if (/^https?:\/\//i.test(targetUrl)) {
@@ -1133,6 +1150,143 @@ ipcMain.handle("theme:get", event => {
   return { theme: currentTheme };
 });
 
+/* ---------- الإضافات — لكل مساحة إضافاتها ---------- */
+function extMap() {
+  const c = readCfg();
+  const raw = c.extensions;
+  if (Array.isArray(raw)) return { __all: raw.slice() };
+  if (raw && typeof raw === "object") return Object.assign({}, raw);
+  return {};
+}
+
+function extSaveMap(map) {
+  const c = readCfg();
+  c.extensions = map;
+  writeCfg(c);
+}
+
+function extPathsFor(wsId) {
+  const m = extMap();
+  const own = Array.isArray(m[wsId]) ? m[wsId] : [];
+  const all = Array.isArray(m.__all) ? m.__all : [];
+  return [...new Set([...all, ...own])];
+}
+
+function extAddPath(wsId, dir) {
+  const m = extMap();
+  const list = Array.isArray(m[wsId]) ? m[wsId].slice() : [];
+  if (!list.includes(dir)) list.push(dir);
+  m[wsId] = list;
+  extSaveMap(m);
+}
+
+function extRemovePath(wsId, key) {
+  const m = extMap();
+  const strip = arr => Array.isArray(arr) ? arr.filter(p => p !== key) : arr;
+  m[wsId] = strip(m[wsId]);
+  if (m.__all) m.__all = strip(m.__all);
+  extSaveMap(m);
+}
+
+function sessionFor(wsId) {
+  try { return session.fromPartition(partitionFor(wsId)); } catch (e) { return null; }
+}
+
+function extListFor(wsId) {
+  const s = sessionFor(wsId);
+  const loaded = new Map();
+  if (s) {
+    try {
+      for (const e of s.getAllExtensions()) {
+        loaded.set(e.id, { id: e.id, name: e.name, version: e.version || "", path: e.path || "", missing: false });
+      }
+    } catch (e) {}
+  }
+  const list = [...loaded.values()];
+  for (const p of extPathsFor(wsId)) {
+    if (!list.some(x => x.path === p)) {
+      list.push({ id: "", name: path.basename(p), version: "", path: p, missing: true });
+    }
+  }
+  return list;
+}
+
+async function extLoadAll() {
+  for (const ws of workspaces) {
+    const s = sessionFor(ws.id);
+    if (!s) continue;
+    for (const p of extPathsFor(ws.id)) {
+      try { await s.loadExtension(p, { allowFileAccess: true }); }
+      catch (e) { console.error("ext load failed:", p, e.message); }
+    }
+  }
+}
+
+ipcMain.handle("ext:list", (event, wsId) => {
+  if (!isTrusted(event)) return [];
+  const ws = wsId || activeWorkspaceId;
+  const list = extListFor(ws);
+  const w = workspaces.find(x => x.id === ws);
+  return { workspace: w ? w.name : "", items: list };
+});
+
+ipcMain.handle("ext:add", async (event, wsId) => {
+  if (!isTrusted(event)) return { ok: false, error: "untrusted" };
+  const ws = wsId || activeWorkspaceId;
+  let dir = "";
+  try {
+    const r = await dialog.showOpenDialog(win, {
+      title: "اختار فولدر الإضافة (اللي فيه manifest.json)",
+      properties: ["openDirectory"]
+    });
+    if (r.canceled || !r.filePaths.length) return { ok: false, error: "canceled" };
+    dir = r.filePaths[0];
+  } catch (e) {
+    return { ok: false, error: "مقدرتش أفتح نافذة الاختيار: " + e.message };
+  }
+  if (!fs.existsSync(path.join(dir, "manifest.json"))) {
+    return { ok: false, error: "الفولدر ده مفيهوش manifest.json — اختار الفولدر اللي جواه manifest.json" };
+  }
+  extAddPath(ws, dir);
+  const s = sessionFor(ws);
+  if (!s) return { ok: false, error: "مفيش جلسة للمساحة دي" };
+  try { await s.loadExtension(dir, { allowFileAccess: true }); }
+  catch (e) { return { ok: false, error: e.message }; }
+  return { ok: true, path: dir };
+});
+
+ipcMain.handle("ext:remove", async (event, wsId, key) => {
+  if (!isTrusted(event)) return { ok: false, error: "untrusted" };
+  const ws = wsId || activeWorkspaceId;
+  const k = String(key || "");
+  if (!k) return { ok: false, error: "empty" };
+  const s = sessionFor(ws);
+  let removed = false;
+  if (s) {
+    try {
+      const hit = s.getAllExtensions().find(e => e.id === k || e.path === k);
+      if (hit) { s.removeExtension(hit.id); removed = true; }
+    } catch (e) {}
+  }
+  extRemovePath(ws, k);
+  return { ok: true, removed };
+});
+
+ipcMain.handle("browser:view-mode", (event, mode) => {
+  if (!isTrusted(event)) return false;
+  const want = mode === "mobile" ? "mobile" : "desktop";
+  const tab = workspaceTabs().find(t => t.id === activeTabId);
+  if (!tab || tab.view.webContents.isDestroyed()) return false;
+  tab.mode = want;
+  try {
+    tab.view.webContents.setUserAgent(want === "mobile" ? MOBILE_UA : CHROME_UA);
+  } catch (e) {}
+  layoutViews();
+  try { tab.view.webContents.reload(); } catch (e) {}
+  sendTabs();
+  return true;
+});
+
 ipcMain.handle("theme:set", (event, theme) => {
   if (!isTrusted(event)) return false;
   if (!THEMES[theme]) return false;
@@ -1447,7 +1601,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 47;
+const BUILD = 68;
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
 
@@ -1523,7 +1677,7 @@ function applyStagedUpdate() {
   }
 }
 
-const srcState = { remote: null, checkedAt: null, err: null, say: "", out: "" };
+const srcState = { remote: null, checkedAt: null, err: null, say: "", out: "", where: "" };
 async function checkForUpdate() {
   srcState.checkedAt = Date.now();
   srcState.err = null;
@@ -1729,7 +1883,7 @@ async function aiGenScript(request) {
   ].join("\n");
   const prompt = sys + "\n\nطلب المستخدم:\n" + String(request || "").slice(0, 3000);
   let lastErr = "";
-  for (const m of AI_MODELS) {
+  for (const m of await pickModels(key)) {
     try {
       const r = await geminiCall(m, key, prompt, 60000, 4000);
       if (r && r.ok && r.text) {
@@ -2376,7 +2530,7 @@ async function waAiReply(rowText, task, w, chatName) {
 
   const prompt = rules + "\n\n" + histBlock + "رسالة العميل الآن: " + String(rowText || "").slice(0, 600) + "\n\nاكتب الرد بس.";
 
-  for (const m of AI_MODELS) {
+  for (const m of await pickModels(key)) {
     try {
       const r = await geminiCall(m, key, prompt, 25000);
       if (r && r.ok && r.text) {
@@ -2779,7 +2933,7 @@ async function inboxSummary(maxChats) {
     ].join("\n");
 
     let lastErr = "";
-    for (const m of AI_MODELS) {
+    for (const m of await pickModels(key)) {
       try {
         const r = await geminiCall(m, key, sys + "\n\n" + block, 60000, 2500);
         if (r && r.ok && r.text) {
@@ -2831,7 +2985,7 @@ async function inboxSummary(maxChats) {
 }
 
 /* ---------- العقل: مفتاح الذكاء والمحرك ---------- */
-const AI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+const AI_MODELS = ["gemini-4-carbon", "gemini-4-neon", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
 
 function cfgPath() {
   return path.join(app.getPath("userData"), "anjz-config.json");
@@ -2889,6 +3043,60 @@ function geminiCall(model, key, prompt, timeoutMs, maxTokens) {
 }
 
 /* نفس نداء جيميني بس بيقبل أجزاء (نص + صوت) — مستخدم في تحويل الكلام لنص. */
+/* اكتشاف الموديلات المتاحة من جوجل بدل أسماء ثابتة بتتشال */
+let modelCache = { at: 0, list: [] };
+function modelScore(n) {
+  let s = 0;
+  const m = String(n).match(/(\d+)[.\-](\d+)/);
+  if (m) s += (parseInt(m[1], 10) * 10 + parseInt(m[2], 10)) * 10;
+  if (/flash/.test(n)) s += 6;
+  if (/pro/.test(n)) s += 3;
+  if (/lite/.test(n)) s -= 2;
+  return s;
+}
+function listModels(key) {
+  return new Promise((resolve, reject) => {
+    const req = https.request({
+      hostname: "generativelanguage.googleapis.com",
+      path: "/v1beta/models?pageSize=200&key=" + encodeURIComponent(key),
+      method: "GET",
+      timeout: 20000
+    }, res => {
+      let d = "";
+      res.on("data", c => { d += c; });
+      res.on("end", () => {
+        try {
+          const j = JSON.parse(d);
+          if (!j || !j.models) return reject(new Error((j && j.error && j.error.message) || ("HTTP " + res.statusCode)));
+          const out = j.models
+            .filter(m => ((m.supportedGenerationMethods || []).indexOf("generateContent") !== -1))
+            .map(m => String(m.name || "").replace(/^models\//, ""))
+            .filter(n => n && !/embedding|aqa|imagen|tts|native-audio|live|image/i.test(n));
+          resolve(out);
+        } catch (e) { reject(e); }
+      });
+    });
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.on("error", e => reject(e));
+    req.end();
+  });
+}
+async function pickModels(key) {
+  if (!modelCache.list.length) {
+    try { const c = readCfg(); if (c.modelsCache && Array.isArray(c.modelsCache.list) && c.modelsCache.list.length) modelCache = { at: Number(c.modelsCache.at) || 0, list: c.modelsCache.list }; } catch (e) {}
+  }
+  if (Date.now() - modelCache.at < 600000 && modelCache.list.length) return modelCache.list;
+  try {
+    const all = await listModels(key);
+    const good = all.filter(n => /flash|pro/i.test(n)).sort((a, b) => modelScore(b) - modelScore(a));
+    const list = good.length ? good : all.slice().sort((a, b) => modelScore(b) - modelScore(a));
+    if (list.length) { modelCache = { at: Date.now(), list }; try { const c = readCfg(); c.modelsCache = modelCache; writeCfg(c); } catch (e) {} }
+    return list.length ? list : AI_MODELS;
+  } catch (e) {
+    return AI_MODELS;
+  }
+}
+
 function geminiParts(model, key, parts, timeoutMs, maxTokens) {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify({
@@ -2938,7 +3146,7 @@ async function aiPickRowIndex(targetName) {
     const prompt = "عندك قايمة محادثات واتساب. اختار رقم المحادثة اللي اسمها أو رقمها يطابق المطلوب. " +
       "رجّع JSON بس من غير أي كلام: {\"i\": رقم}. لو مفيش مطابقة رجّع {\"i\": -1}.\n\n" +
       "المطلوب: " + String(targetName || "") + "\n\nالقايمة:\n" + JSON.stringify(rows);
-    for (const model of AI_MODELS) {
+    for (const model of await pickModels(key)) {
       try {
         const r = await geminiCall(model, key, prompt, 20000, 80);
         const raw = String(r && r.text || "");
@@ -2963,7 +3171,7 @@ async function aiPickInputIndex() {
     const prompt = "دي عناصر كتابة في صفحة واتساب ويب. اختار رقم العنصر اللي بيتكتب فيه الرد جوه المحادثة المفتوحة " +
       "(غالبًا contenteditable جوه #main أو footer). متختارش خانة البحث. " +
       "رجّع JSON بس: {\"i\": رقم}. لو مش متأكد رجّع {\"i\": -1}.\n\n" + JSON.stringify(inputs);
-    for (const model of AI_MODELS) {
+    for (const model of await pickModels(key)) {
       try {
         const r = await geminiCall(model, key, prompt, 20000, 80);
         const raw = String(r && r.text || "");
@@ -2992,32 +3200,31 @@ ipcMain.handle("voice:transcribe", async (event, payload) => {
     "اكتب النص بس من غير أي شرح ولا تعليق ولا ترقيم زيادة. " +
     "لو الكلام مش مسموع اكتب كلمة واحدة: فاضي";
 
-  const models = AI_MODELS.concat(["gemini-2.5-flash-lite", "gemini-2.0-flash-lite"]);
-  const mimes = [mime, "audio/ogg", "audio/webm", "audio/mp4"].filter((m, i, a) => a.indexOf(m) === i);
+  const discovered = await pickModels(key);
+  /* الصوت مش محتاج أقوى موديل — الأسرع أولى */
+  const fast = discovered.filter(n => /lite/i.test(n));
+  const models = (fast.length ? fast.concat(discovered.filter(n => !/lite/i.test(n))) : discovered).slice(0, 2);
   const errs = [];
   for (const model of models) {
-    for (const m of mimes) {
-      try {
-        const r = await geminiParts(model, key, [
-          { inline_data: { mime_type: m, data: b64 } },
-          { text: prompt }
-        ], 45000, 400);
-        let text = String(r.text || "").trim();
-        text = text.replace(/^[\s"'«»]+|[\s"'«»]+$/g, "").trim();
-        if (text === "فاضي") text = "";
-        if (text) return { ok: true, text, model: model + " / " + m };
-      } catch (e) {
-        const msg = String((e && e.message) || e);
-        errs.push(model + " [" + m + "]: " + msg);
-        if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED|403/i.test(msg)) {
-          return { ok: false, error: errs.join("\n") };
-        }
-        if (/not found|NOT_FOUND|404/i.test(msg)) break;
-      }
+    try {
+      const r = await geminiParts(model, key, [
+        { inline_data: { mime_type: mime, data: b64 } },
+        { text: prompt }
+      ], 20000, 500);
+      let text = String(r.text || "").trim();
+      text = text.replace(/^[\s"'«»]+|[\s"'«»]+$/g, "").trim();
+      if (text === "فاضي") text = "";
+      if (text) return { ok: true, text, model };
+      errs.push(model + ": رجع فاضي");
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      errs.push(model + ": " + msg);
+      if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED|403/i.test(msg)) break;
+      /* موديل متشال أو مش بيدعم الصوت؟ جرّب اللي بعده. أي خطأ تاني: قوله على طول */
+      if (!/not found|NOT_FOUND|404|no longer available|not supported|invalid argument/i.test(msg)) break;
     }
   }
-  const useful = errs.filter(x => !/not found|NOT_FOUND|404/i.test(x));
-  return { ok: false, error: (useful.length ? useful : errs).slice(0, 4).join("\n") || "failed" };
+  return { ok: false, error: errs.slice(0, 3).join("\n") || "failed" };
 });
 
 ipcMain.handle("ai:key-get", () => {
@@ -3039,7 +3246,7 @@ ipcMain.handle("ai:raw", async (event, payload) => {
   const prompt = String((payload && payload.q) || "").slice(0, 6000);
   if (!prompt) return { ok: false, error: "empty" };
   let lastErr = "";
-  for (const model of AI_MODELS) {
+  for (const model of await pickModels(key)) {
     try {
       const r = await geminiCall(model, key, prompt, 45000, 1200);
       if (r && r.ok && r.text) return { ok: true, text: r.text, model };
@@ -3074,14 +3281,32 @@ ipcMain.handle("ai:ask", async (event, payload) => {
     "[[الرد]] الإجابة نفسها بالشكل اللي اخترته."
   ].join("\n");
 
+  const imgs = Array.isArray(payload && payload.images) ? payload.images.slice(0, 4) : [];
+  const pageTrim = String(page || "").slice(0, AI_PAGE_TEXT);
   const prompt = page
-    ? sys + "\n\nنص الصفحة اللي المستخدم شايفها:\n" + page + "\n\nطلب المستخدم: " + q
+    ? sys + "\n\nنص الصفحة اللي المستخدم شايفها:\n" + pageTrim + "\n\nطلب المستخدم: " + q
     : sys + "\n\nطلب المستخدم: " + q;
 
   let lastErr = "";
-  for (const m of AI_MODELS) {
+  const routerModels = (function(list){
+    const lite = list.filter(n => /lite/i.test(n));
+    return lite.length ? lite.concat(list) : list;
+  })(await pickModels(key));
+  for (const m of routerModels.slice(0, 2)) {
     try {
-      const r = await geminiCall(m, key, prompt, 40000, 1800);
+      let r = null;
+      if (imgs.length) {
+        const parts = [];
+        for (const im of imgs) {
+          const mt = String((im && im.mime) || "image/png");
+          const dt = String((im && im.data) || "");
+          if (dt) parts.push({ inline_data: { mime_type: mt, data: dt } });
+        }
+        parts.push({ text: prompt });
+        r = await geminiParts(m, key, parts, 40000, 1800);
+      } else {
+        r = await geminiCall(m, key, prompt, 25000, 1800);
+      }
       if (r && r.ok && r.text) {
         const raw = String(r.text).trim();
         let understood = "";
@@ -3140,7 +3365,7 @@ async function agentGemini(prompt, maxTokens){
   const key=String(readCfg().geminiKey||"").trim();
   if(!key) throw new Error("no-key");
   let last="";
-  for(const m of AI_MODELS){
+  for(const m of await pickModels(key)){
     try{ const r=await geminiParts(m,key,[{text:prompt}],45000,maxTokens||700); return String(r.text||""); }
     catch(e){ last=String((e&&e.message)||e); if(/API key not valid|API_KEY_INVALID|PERMISSION_DENIED|403/i.test(last)) break; }
   }
@@ -3152,9 +3377,10 @@ async function agentRunOne(instr){
   let j=null;
   try{
     const raw=await agentGemini([
-      "انت راوتر أوامر جوه متصفح. اختار فعل واحد بس وارجع JSON بس من غير أي كلام.",
+      "انت راوتر أوامر جوه متصفح. المستخدم ممكن يكتب بأي لغة أو بأي طريقة — افهم المقصود. اختار فعل واحد بس وارجع JSON بس من غير أي كلام.",
       '{"action":"open|search|ask|summarize|translate","value":""}',
       "open: يفتح موقع — value = العنوان",
+      "inbox: يقرا المحادثات المفتوحة ويقول كام واحدة وكل واحد عايز ايه — value فاضي",
       "search: بحث في جوجل — value = كلمات البحث",
       "summarize: يلخص الصفحة المفتوحة — value فاضي",
       "translate: يترجم الصفحة المفتوحة للعربي — value فاضي",
@@ -3166,9 +3392,14 @@ async function agentRunOne(instr){
     const a=raw.indexOf("{"), b=raw.lastIndexOf("}");
     if(a!==-1&&b>a) j=JSON.parse(raw.slice(a,b+1));
   }catch(e){ j=null; }
-  const action=String((j&&j.action)||"ask");
+  let action=String((j&&j.action)||"ask");
+  if(/رسايل|رسائل|محادثات|وارد|المفتوحة|عايزين يقولوا|الناس عايزة|عاوزين يقولوا/.test(text)) action="inbox";
   const value=String((j&&j.value)||text).trim();
 
+  if(action==="inbox"){
+    try{ const b=await win.webContents.executeJavaScript("(function(){var e=document.getElementById('inboxBtn');if(e){e.click();return true;}return false;})()"); return b ? "فتحت قراءة الرسايل المفتوحة" : "مفيش زرار للوارد"; }
+    catch(e){ return "فشل فتح الوارد: " + String((e && e.message) || e); }
+  }
   if(action==="open"){
     let url=value; if(!/^https?:\/\//i.test(url)) url="https://"+url;
     await win.webContents.executeJavaScript("window.anjzBrowser.open("+JSON.stringify(url)+")");
@@ -3186,6 +3417,74 @@ async function agentRunOne(instr){
   const body = page ? ("محتوى الصفحة المفتوحة:\n"+page.slice(0,14000)+"\n\n") : "";
   const ans=await agentGemini(body+q, 800);
   return String(ans||"").trim() || "مفيش إجابة.";
+}
+
+
+/* ===== إرجاع النتيجة: يكتبها على الريبو لو فيه توكن، وإلا يرفعها على paste.rs ===== */
+function ghApi(method, path, token, body) {
+  return new Promise((resolve, reject) => {
+    const data = body ? Buffer.from(JSON.stringify(body), "utf8") : null;
+    const headers = {
+      "User-Agent": "anjz-app",
+      "Accept": "application/vnd.github+json",
+      "Authorization": "Bearer " + token
+    };
+    if (data) { headers["Content-Type"] = "application/json"; headers["Content-Length"] = data.length; }
+    const req = https.request({ hostname: "api.github.com", path: path, method: method, headers: headers, timeout: 20000 }, res => {
+      let d = "";
+      res.on("data", c => { d += c; });
+      res.on("end", () => {
+        let j = null; try { j = JSON.parse(d); } catch (e) {}
+        if (res.statusCode >= 200 && res.statusCode < 300) return resolve(j);
+        reject(new Error((j && j.message) || ("HTTP " + res.statusCode)));
+      });
+    });
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.on("error", reject);
+    if (data) req.write(data);
+    req.end();
+  });
+}
+
+async function pasteReport(text) {
+  return new Promise(resolve => {
+    const body = Buffer.from(String(text || ""), "utf8");
+    const req = https.request({
+      hostname: "paste.rs", path: "/", method: "POST",
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Content-Length": body.length },
+      timeout: 15000
+    }, res => {
+      let d = ""; res.on("data", c => { d += c; });
+      res.on("end", () => resolve(String(d).trim()));
+    });
+    req.on("timeout", () => req.destroy());
+    req.on("error", () => resolve(""));
+    req.write(body); req.end();
+  });
+}
+
+async function reportBack(rec) {
+  const c = readCfg();
+  const token = String(c.ghToken || "").trim();
+  let where = "";
+  if (token) {
+    try {
+      const p = "/repos/abdulrhmansalem87-bot/anjz/contents/agent/out.json";
+      let sha = null;
+      try { const cur = await ghApi("GET", p, token); sha = cur && cur.sha; } catch (e) {}
+      const content = Buffer.from(JSON.stringify(rec, null, 1), "utf8").toString("base64");
+      const body = { message: "agent result " + (rec.id || ""), content: content, branch: "main" };
+      if (sha) body.sha = sha;
+      await ghApi("PUT", p, token, body);
+      where = "repo";
+    } catch (e) { where = "repo-fail: " + String((e && e.message) || e); }
+  }
+  let url = "";
+  if (!where) {
+    url = await pasteReport("ANJZ " + (rec.say || "") + "\n\n" + (rec.out || ""));
+    where = url ? "paste" : "none";
+  }
+  return { where: where, url: url };
 }
 
 let agentTimer=null;
@@ -3207,8 +3506,11 @@ async function pollAgent(){
     srcState.say = String(it.say||it.cmd||"").slice(0,300);
     try{ out=await agentRunOne(it.say||it.cmd||""); }
     catch(e){ out="فشل: "+String((e&&e.message)||e); }
-    try{ await tgSend("🤖 "+String(it.say||"").slice(0,200)+"\n\n"+String(out).slice(0,3000)); }catch(e){}
+    let back = { where: "", url: "" };
+    try { back = await reportBack({ id: id, say: String(it.say||it.cmd||""), out: String(out), at: Date.now() }); } catch (e) {}
+    try{ await tgSend("🤖 "+String(it.say||"").slice(0,200)+"\n\n"+String(out).slice(0,2500)+(back.url?("\n\n"+back.url):"")); }catch(e){}
     srcState.out = String(out).slice(0,600);
+    srcState.where = back.where + (back.url ? (" " + back.url) : "");
     agentMarkDone(id);
   }
 }
@@ -3230,7 +3532,9 @@ ipcMain.handle("src:get", () => {
     checkedAt: srcState.checkedAt,
     err: srcState.err,
     lastSay: srcState.say,
-    lastOut: srcState.out
+    lastOut: srcState.out,
+    where: srcState.where || "",
+    hasGh: !!String(readCfg().ghToken || "").trim()
   };
 });
 ipcMain.handle("src:set", (event, p) => {
@@ -3250,7 +3554,43 @@ ipcMain.handle("src:update", async () => {
   return { ok: true, applied: applied, remote: srcState.remote, err: srcState.err, build: BUILD };
 });
 
-app.whenReady().then(() => { applyStagedUpdate(); loadTasks(); startTaskTimer(); setTimeout(() => { try { startTg(); } catch (e) {} }, 1800); setTimeout(() => { try { startAgent(); } catch (e) {} }, 9000); setTimeout(() => { try { checkForUpdate(); } catch (e) {} }, 12000); });
+
+/* إرسال تقرير مشكلة */
+ipcMain.handle("report:send", async (event, payload) => {
+  const txt = String((payload && payload.text) || "").slice(0, 3000);
+  if (!txt) return { ok: false, error: "empty" };
+  try {
+    await tgSend("🛠 تقرير من ANJZ\n\n" + txt);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+});
+
+
+
+ipcMain.handle("gh:set", (event, token) => {
+  const c = readCfg();
+  c.ghToken = String(token || "").trim();
+  writeCfg(c);
+  return { ok: true, has: !!c.ghToken };
+});
+
+ipcMain.handle("src:test", async () => {
+  const cfg = agentCfg();
+  let raw = "", err = "", items = null;
+  try { raw = await fetchText(cfg.base + "agent/inbox.json?t=" + Date.now()); }
+  catch (e) { err = "القراءة فشلت: " + String((e && e.message) || e); }
+  if (!err) {
+    try { const j = JSON.parse(raw); items = Array.isArray(j) ? j.length : (j && Array.isArray(j.items) ? j.items.length : 0); }
+    catch (e) { err = "الملف مش JSON سليم"; }
+  }
+  let note = "";
+  if (!err) { try { await pollAgent(); note = "الفحص اتنفذ"; } catch (e) { note = "التنفيذ فشل: " + String((e && e.message) || e); } }
+  return { ok: !err, base: cfg.base, bytes: raw.length, items: items, note: err || note, say: srcState.say, out: srcState.out, on: cfg.on };
+});
+
+app.whenReady().then(() => { applyStagedUpdate(); loadTasks(); setTimeout(() => { try { extLoadAll(); } catch (e) {} }, 2500); startTaskTimer(); setTimeout(() => { try { startTg(); } catch (e) {} }, 1800); setTimeout(() => { try { startAgent(); } catch (e) {} }, 9000); setTimeout(() => { try { checkForUpdate(); } catch (e) {} }, 12000); });
 
 app.whenReady().then(() => {
   loadWorkspaces();
