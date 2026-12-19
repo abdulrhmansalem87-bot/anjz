@@ -1,4 +1,5 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, Menu, nativeTheme, shell, dialog, session } = require("electron");
+const { app, BrowserWindow, WebContentsView, ipcMain, Menu, nativeTheme, shell, dialog, session, clipboard, safeStorage } = require("electron");
+const crypto = require("crypto");
 const path = require("path");
 const fs = require("fs");
 const https = require("https");
@@ -1601,7 +1602,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 68;
+const BUILD = 69;
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
 
@@ -2511,6 +2512,9 @@ async function waAiReply(rowText, task, w, chatName) {
   if (b.address) facts.push("العنوان: " + b.address);
   if (b.replyHours) facts.push("أوقات الرد: " + b.replyHours);
   if (b.banned) facts.push("ممنوع تمامًا:\n" + b.banned);
+  const wsIdBank = (task && task.workspaceId) || (w && w.id) || activeWorkspaceId || "default";
+  const bnkText = bankText(wsIdBank);
+  if (bnkText) facts.push("بنك الإجابات — المصدر الوحيد المسموح:\n" + bnkText);
 
   const rules = [
     "أنت المسؤول عن الرد على عملاء " + (biz || "نشاط تجاري") + " على واتساب، وبتتكلم كأنك موظف من الشركة.",
@@ -2525,7 +2529,9 @@ async function waAiReply(rowText, task, w, chatName) {
     "5) سؤال واحد بس، وبس لو محتاج معلومة ناقصة.",
     "6) لو الرسالة فيها حاجة مش في ملف الشغل ومش تقدر ترد عليها بثقة، متخمّنش ومتقولش «مش عارف» للعميل. رد بالشكل ده بالظبط:",
     "[[ASK]] السؤال اللي عايز تسأله لصاحب الشغل",
-    "7) متقولش إنك بوت. متوعدش بحاجة مش في ملف الشغل. مفيش مقدمات ولا اعتذار طويل."
+    "7) متقولش إنك بوت. متوعدش بحاجة مش في ملف الشغل. مفيش مقدمات ولا اعتذار طويل.",
+    "8) أي رقم أو سعر أو ميعاد تكتبه لازم يكون موجود حرفيًا في بنك الإجابات. لو محتاج رقم مش موجود، استعمل [[ASK]] بدل ما تخمّن.",
+    "9) لو بنك الإجابات فاضي أو مش مغطي السؤال، استعمل [[ASK]] — ممنوع أي رد من دماغك."
   ].join("\n");
 
   const prompt = rules + "\n\n" + histBlock + "رسالة العميل الآن: " + String(rowText || "").slice(0, 600) + "\n\nاكتب الرد بس.";
@@ -2625,12 +2631,35 @@ async function runTaskOnce(task) {
         const msgOnly = String(it.text || "").split(" | ").slice(1).join(" ").trim();
         let ai = null;
         try { ai = await waAiReply(msgOnly || it.text, task, w, String(it.text || "").split(" | ")[0].trim()); } catch (e) { ai = null; }
+        const wsIdNow = task.workspaceId || activeWorkspaceId || "default";
         if (ai && /^\[\[ASK\]\]/.test(ai)) {
           const q = ai.replace(/^\[\[ASK\]\]\s*/, "").trim();
           const convName0 = String(it.text || "").split(" | ")[0].trim();
-          logAction(task.id, "سألتك بدل ما أخمّن: " + q);
+          bankNeed(wsIdNow, q, convName0);
+          logAction(task.id, "محتاج إجابة: " + q);
           await tgSendThread("محتاج رأيك في محادثة «" + convName0 + "»:\n" + q + "\n\n(اعمل رد على الرسالة دي بالإجابة وأنا هكمل)", convName0);
           await sleep(1500 + Math.random() * 2000);
+          continue;
+        }
+        const bankNow = bankFor(wsIdNow);
+        const convNow = String(it.text || "").split(" | ")[0].trim();
+        if (!bankNow.seeded) {
+          logAction(task.id, "مردتش — بنك الإجابات فاضي. جاوب ٥ أسئلة البنك الأول.");
+          if (!task.bankWarned) {
+            task.bankWarned = true; saveTasks();
+            await tgSendThread("قبل ما أرد على أي عميل: محتاج تجاوب ٥ أسئلة في «بنك الإجابات» جوه لوحة المساعد (الأسعار · المواعيد · التوصيل · الحجز · الممنوع). مفيش رد هيتكتب غير منهم.", "");
+          }
+          continue;
+        }
+        if (!ai) {
+          bankNeed(wsIdNow, "مش قادر أرد من البنك على: " + (msgOnly || it.text), convNow);
+          logAction(task.id, "مردتش — مفيش إجابة في البنك للسؤال ده");
+          continue;
+        }
+        const badNums = bankNumbersOutside(ai, wsIdNow);
+        if (badNums.length) {
+          bankNeed(wsIdNow, "الرد فيه أرقام مش في البنك (" + badNums.join(", ") + ") على سؤال: " + (msgOnly || it.text), convNow);
+          logAction(task.id, "مردتش — رقم مش في البنك: " + badNums.join(", "));
           continue;
         }
         const txt = ai || pick(base);
@@ -2684,6 +2713,395 @@ function startTaskTimer() {
   if (taskTimer) clearInterval(taskTimer);
   taskTimer = setInterval(() => { tickTasks().catch(() => {}); }, 60000);
 }
+
+
+/* ================= بنك الإجابات: الردود من هنا بس ================= */
+const BANK_QUESTIONS = [
+  { key: "prices",   q: "الأسعار: إيه أسعارك بالظبط؟ (كل سعر واسمه)", ph: "مثال: كورولا ٢٠٢٠ — ٤٥٠ ألف · فيرنا ٢٠١٩ — ٣٢٠ ألف" },
+  { key: "hours",    q: "المواعيد: بتفتح وتقفل إمتى، والرد متاح إمتى؟", ph: "مثال: من ١٠ص لـ١٠م كل يوم ما عدا الجمعة" },
+  { key: "delivery", q: "التوصيل: بتوصلوا فين، بكام، وفي مدة قد إيه؟", ph: "مثال: القاهرة والجيزة — ٣٠ جنيه — من ساعة لساعتين" },
+  { key: "booking",  q: "طريقة الحجز: العميل يحجز إزاي، ومحتاجين منه إيه؟", ph: "مثال: يبعت الاسم والرقم والموديل، والتأكيد في ٢٤ ساعة" },
+  { key: "banned",   q: "إيه اللي ممنوع تقوله للعميل؟", ph: "مثال: ممنوع نذكر خصومات، وممنوع نوعد بموعد تسليم مؤكد" }
+];
+
+let bankData = null;
+function bankFile() { return path.join(app.getPath("userData"), "answers.json"); }
+function loadBank() {
+  if (bankData) return bankData;
+  try {
+    const d = JSON.parse(fs.readFileSync(bankFile(), "utf8"));
+    bankData = (d && typeof d === "object" && !Array.isArray(d)) ? d : {};
+  } catch (e) { bankData = {}; }
+  return bankData;
+}
+function saveBank() {
+  try {
+    fs.mkdirSync(app.getPath("userData"), { recursive: true });
+    fs.writeFileSync(bankFile(), JSON.stringify(bankData || {}));
+  } catch (e) { console.error("bank save:", e.message); }
+}
+function bankKey(wsId) { return String(wsId || activeWorkspaceId || "default"); }
+function bankFor(wsId) {
+  const all = loadBank();
+  const id = bankKey(wsId);
+  if (!all[id] || typeof all[id] !== "object") all[id] = { seeded: false, qa: [], needs: [] };
+  if (!Array.isArray(all[id].qa)) all[id].qa = [];
+  if (!Array.isArray(all[id].needs)) all[id].needs = [];
+  return all[id];
+}
+function bankText(wsId) {
+  return bankFor(wsId).qa
+    .filter(x => String((x && x.a) || "").trim())
+    .map(x => String((x && x.q) || "").trim() + ": " + String(x.a).trim())
+    .join("\n");
+}
+function bankNums(text) {
+  const s = String(text || "")
+    .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0));
+  const m = s.match(/[0-9]+(?:[.,][0-9]+)?/g) || [];
+  return m.map(x => x.replace(/,/g, ""));
+}
+function bankNumbersOutside(reply, wsId) {
+  const allowed = new Set(bankNums(bankText(wsId)));
+  const bad = [];
+  for (const n of bankNums(reply)) if (!allowed.has(n) && bad.indexOf(n) === -1) bad.push(n);
+  return bad;
+}
+function bankNeed(wsId, question, conv) {
+  const b = bankFor(wsId);
+  const q = String(question || "").trim().slice(0, 400);
+  if (!q) return null;
+  if (b.needs.some(x => String(x.q || "") === q)) return null;
+  const rec = { id: "need-" + Date.now().toString(36) + Math.floor(Math.random() * 10000).toString(36), q, conv: String(conv || "").slice(0, 120), at: Date.now() };
+  b.needs.unshift(rec);
+  if (b.needs.length > 200) b.needs.length = 200;
+  saveBank();
+  return rec;
+}
+
+ipcMain.handle("bank:get", (event, wsId) => {
+  const id = bankKey(wsId);
+  const b = bankFor(id);
+  return { ok: true, wsId: id, seeded: !!b.seeded, qa: b.qa, needs: b.needs, questions: BANK_QUESTIONS };
+});
+
+ipcMain.handle("bank:save", (event, payload) => {
+  const p = payload || {};
+  const id = bankKey(p.wsId);
+  const b = bankFor(id);
+  const qa = Array.isArray(p.qa) ? p.qa : [];
+  b.qa = qa.map(x => ({ key: String((x && x.key) || ""), q: String((x && x.q) || "").slice(0, 300), a: String((x && x.a) || "").slice(0, 2000) })).filter(x => x.q && x.a);
+  b.seeded = b.qa.length > 0;
+  b.seededAt = Date.now();
+  saveBank();
+  return { ok: true, wsId: id, seeded: b.seeded, count: b.qa.length };
+});
+
+ipcMain.handle("bank:add", (event, payload) => {
+  const p = payload || {};
+  const id = bankKey(p.wsId);
+  const q = String(p.q || "").trim().slice(0, 300);
+  const a = String(p.a || "").trim().slice(0, 2000);
+  if (!q || !a) return { ok: false, error: "empty" };
+  const b = bankFor(id);
+  b.qa.push({ key: "", q, a });
+  b.seeded = true;
+  saveBank();
+  return { ok: true, qa: b.qa };
+});
+
+ipcMain.handle("bank:answer", (event, payload) => {
+  const p = payload || {};
+  const id = bankKey(p.wsId);
+  const b = bankFor(id);
+  const rec = b.needs.find(x => x.id === p.id);
+  if (!rec) return { ok: false, error: "not-found" };
+  const a = String(p.a || "").trim().slice(0, 2000);
+  if (!a) return { ok: false, error: "empty" };
+  b.qa.push({ key: "", q: String(rec.q || "").slice(0, 300), a });
+  b.needs = b.needs.filter(x => x.id !== rec.id);
+  b.seeded = true;
+  saveBank();
+  return { ok: true, qa: b.qa, needs: b.needs };
+});
+
+ipcMain.handle("bank:check", (event, payload) => {
+  const p = payload || {};
+  const id = bankKey(p.wsId);
+  const text = String(p.text || "");
+  return { ok: true, seeded: !!bankFor(id).seeded, bad: bankNumbersOutside(text, id) };
+});
+
+ipcMain.handle("bank:drop", (event, payload) => {
+  const p = payload || {};
+  const id = bankKey(p.wsId);
+  const b = bankFor(id);
+  b.needs = b.needs.filter(x => x.id !== p.id);
+  saveBank();
+  return { ok: true, needs: b.needs };
+});
+
+/* ---------- طلبات الميزات ---------- */
+function featureFile() { return path.join(app.getPath("userData"), "feature-requests.jsonl"); }
+ipcMain.handle("feature:add", (event, text) => {
+  const t = String(text || "").trim().slice(0, 2000);
+  if (!t) return { ok: false, error: "empty" };
+  try {
+    fs.mkdirSync(app.getPath("userData"), { recursive: true });
+    fs.appendFileSync(featureFile(), JSON.stringify({ text: t, at: Date.now(), version: BUILD }) + "\n");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
+
+/* ---------- اختصار الديسكتوب وقائمة ابدأ (مرة واحدة) ---------- */
+function ensureShortcuts() {
+  if (process.platform !== "win32") return { ok: false, skipped: "not-windows" };
+  const flag = path.join(app.getPath("userData"), "shortcut.json");
+  try { if (fs.existsSync(flag)) return { ok: true, already: true }; } catch (e) {}
+  const made = [];
+  try {
+    const target = process.execPath;
+    const appDir = path.dirname(target);
+    const opts = { target, cwd: appDir, description: "ANJZ — Intelligent Business Workspace" };
+    if (!app.isPackaged) opts.args = [app.getAppPath()];
+    for (const c of [path.join(appDir, "icon.ico"), path.join(appDir, "resources", "app", "icon.ico"), path.join(__dirname, "icon.ico")]) {
+      try { if (fs.existsSync(c)) { opts.icon = c; break; } } catch (e) {}
+    }
+    const places = [
+      path.join(app.getPath("desktop"), "ANJZ.lnk"),
+      path.join(app.getPath("appData"), "Microsoft", "Windows", "Start Menu", "Programs", "ANJZ.lnk")
+    ];
+    for (const p of places) {
+      try {
+        fs.mkdirSync(path.dirname(p), { recursive: true });
+        if (fs.existsSync(p)) continue;
+        if (shell.writeShortcutLink(p, "create", opts)) made.push(p);
+      } catch (e) {}
+    }
+  } catch (e) {}
+  try { fs.writeFileSync(flag, JSON.stringify({ at: Date.now(), made })); } catch (e) {}
+  return { ok: true, made };
+}
+
+
+/* ================= الخزنة: باسوردات مشفّرة على الجهاز ================= */
+function vaultFile() { return path.join(app.getPath("userData"), "vault.bin"); }
+function vaultCryptoOk() { try { return safeStorage.isEncryptionAvailable(); } catch (e) { return false; } }
+function vaultRead() {
+  try {
+    const raw = fs.readFileSync(vaultFile());
+    const txt = vaultCryptoOk() ? safeStorage.decryptString(raw) : raw.toString("utf8");
+    const d = JSON.parse(txt);
+    return Array.isArray(d && d.items) ? d.items : [];
+  } catch (e) { return []; }
+}
+function vaultWrite(items) {
+  try {
+    const body = JSON.stringify({ items: items || [], at: Date.now() });
+    const buf = vaultCryptoOk() ? safeStorage.encryptString(body) : Buffer.from(body, "utf8");
+    fs.mkdirSync(app.getPath("userData"), { recursive: true });
+    fs.writeFileSync(vaultFile(), buf);
+    return true;
+  } catch (e) { return false; }
+}
+function vaultPub(it) {
+  return { id: it.id, name: it.name, site: it.site, user: it.user, hasPass: !!it.pass, updated: it.updated };
+}
+function vaultFind(items, id) { return items.filter(x => x.id === id)[0] || null; }
+
+ipcMain.handle("vault:list", (event, q) => {
+  const s = String(q || "").trim().toLowerCase();
+  const items = vaultRead()
+    .filter(it => !s || String(it.name || "").toLowerCase().indexOf(s) !== -1 || String(it.site || "").toLowerCase().indexOf(s) !== -1 || String(it.user || "").toLowerCase().indexOf(s) !== -1)
+    .map(vaultPub);
+  return { ok: true, items, encrypted: vaultCryptoOk() };
+});
+
+ipcMain.handle("vault:add", (event, p) => {
+  const d = p || {};
+  const name = String(d.name || "").trim().slice(0, 120);
+  if (!name) return { ok: false, error: "name" };
+  const items = vaultRead();
+  const rec = {
+    id: "v-" + Date.now().toString(36) + Math.floor(Math.random() * 10000).toString(36),
+    name,
+    site: String(d.site || "").trim().slice(0, 200),
+    user: String(d.user || "").trim().slice(0, 200),
+    pass: String(d.pass || "").slice(0, 400),
+    created: Date.now(),
+    updated: Date.now()
+  };
+  items.push(rec);
+  if (!vaultWrite(items)) return { ok: false, error: "write" };
+  return { ok: true, id: rec.id };
+});
+
+ipcMain.handle("vault:update", (event, p) => {
+  const d = p || {};
+  const items = vaultRead();
+  const rec = vaultFind(items, d.id);
+  if (!rec) return { ok: false, error: "not-found" };
+  if (typeof d.name === "string" && d.name.trim()) rec.name = d.name.trim().slice(0, 120);
+  if (typeof d.site === "string") rec.site = d.site.trim().slice(0, 200);
+  if (typeof d.user === "string") rec.user = d.user.trim().slice(0, 200);
+  if (typeof d.pass === "string" && d.pass) rec.pass = d.pass.slice(0, 400);
+  rec.updated = Date.now();
+  if (!vaultWrite(items)) return { ok: false, error: "write" };
+  return { ok: true };
+});
+
+ipcMain.handle("vault:delete", (event, id) => {
+  const items = vaultRead().filter(x => x.id !== id);
+  if (!vaultWrite(items)) return { ok: false, error: "write" };
+  return { ok: true };
+});
+
+ipcMain.handle("vault:reveal", (event, id) => {
+  const rec = vaultFind(vaultRead(), id);
+  if (!rec) return { ok: false, error: "not-found" };
+  return { ok: true, pass: String(rec.pass || "") };
+});
+
+ipcMain.handle("vault:copy", (event, id) => {
+  const rec = vaultFind(vaultRead(), id);
+  if (!rec) return { ok: false, error: "not-found" };
+  try {
+    clipboard.writeText(String(rec.pass || ""));
+    setTimeout(() => { try { clipboard.clear(); } catch (e) {} }, 30000);
+    return { ok: true, clearedIn: 30 };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
+
+ipcMain.handle("vault:gen", (event, opts) => {
+  const o = opts || {};
+  const len = Math.max(8, Math.min(64, Number(o.length) || 20));
+  const upper = o.upper !== false, digits = o.digits !== false, symbols = o.symbols !== false;
+  let pool = "abcdefghijkmnopqrstuvwxyz";
+  if (upper) pool += "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  if (digits) pool += "23456789";
+  if (symbols) pool += "!@#$%^&*-_=+?";
+  let out = "";
+  const bytes = crypto.randomBytes(len * 2);
+  for (let i = 0; i < bytes.length && out.length < len; i++) out += pool[bytes[i] % pool.length];
+  return { ok: true, pass: out };
+});
+
+ipcMain.handle("vault:export", () => {
+  const items = vaultRead();
+  const esc = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+  const lines = ["name,site,user,pass"];
+  items.forEach(it => lines.push([it.name, it.site, it.user, it.pass].map(esc).join(",")));
+  return { ok: true, csv: lines.join("\r\n"), count: items.length };
+});
+
+ipcMain.handle("vault:import", (event, csv) => {
+  const text = String(csv || "");
+  if (!text.trim()) return { ok: false, error: "empty" };
+  const rows = [];
+  const lines = text.split(/\r?\n/).filter(Boolean);
+  for (const line of lines) {
+    if (/^name\s*,\s*site/i.test(line)) continue;
+    const cells = [];
+    let cur = "", inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inQ) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') inQ = false;
+        else cur += ch;
+      } else if (ch === '"') inQ = true;
+      else if (ch === ",") { cells.push(cur); cur = ""; }
+      else cur += ch;
+    }
+    cells.push(cur);
+    if (cells.length < 2) continue;
+    rows.push({ name: cells[0], site: cells[1] || "", user: cells[2] || "", pass: cells[3] || "" });
+  }
+  const items = vaultRead();
+  let added = 0;
+  for (const r of rows) {
+    if (!String(r.name || "").trim()) continue;
+    items.push({ id: "v-" + Date.now().toString(36) + Math.floor(Math.random() * 100000).toString(36), name: String(r.name).slice(0, 120), site: String(r.site).slice(0, 200), user: String(r.user).slice(0, 200), pass: String(r.pass).slice(0, 400), created: Date.now(), updated: Date.now() });
+    added++;
+  }
+  if (!vaultWrite(items)) return { ok: false, error: "write" };
+  return { ok: true, added };
+});
+
+/* ================= شارك أنجاز (كود دعوة محلي) ================= */
+function inviteFile() { return path.join(app.getPath("userData"), "invite.json"); }
+function inviteCode() {
+  try {
+    const d = JSON.parse(fs.readFileSync(inviteFile(), "utf8"));
+    if (d && d.code) return String(d.code);
+  } catch (e) {}
+  const code = crypto.randomBytes(4).toString("hex").toUpperCase();
+  try {
+    fs.mkdirSync(app.getPath("userData"), { recursive: true });
+    fs.writeFileSync(inviteFile(), JSON.stringify({ code, at: Date.now() }));
+  } catch (e) {}
+  return code;
+}
+ipcMain.handle("invite:get", () => {
+  const code = inviteCode();
+  const link = "https://github.com/abdulrhmansalem87-bot/anjz";
+  const message = "جرّب أنجاز — متصفح + إدارة شغل + مساعد، كله على جهازك.\nكود الدعوة: " + code + "\nالتحميل: " + link;
+  return { ok: true, code, link, message };
+});
+
+
+/* ================= وحدة الأوامر (هيكل ٦٩ — مش متوصلة بالشات ولا بالصوت) ================= */
+const ALLOWED = {
+  open_url:     { risky: false, args: ["url"],  note: "افتح لينك في التاب الحالي" },
+  switch_tab:   { risky: false, args: ["id"],   note: "بدّل لتاب موجود" },
+  close_tab:    { risky: true,  args: ["id"],   note: "اقفل تاب — محتاج تأكيد" },
+  scroll:       { risky: false, args: ["dy"],   note: "انزل أو اطلع في الصفحة" },
+  click:        { risky: false, args: ["ref"],  note: "اضغط عنصر في الصفحة" },
+  type:         { risky: false, args: ["ref", "text"], note: "اكتب في خانة" },
+  hide_element: { risky: true,  args: ["ref"],  note: "خبّي عنصر — محتاج تأكيد" },
+  read_page:    { risky: false, args: [],       note: "اقرا نص الصفحة الحالية" }
+};
+const cmdAuditLog = [];
+function auditPush(rec) {
+  cmdAuditLog.unshift(rec);
+  if (cmdAuditLog.length > 500) cmdAuditLog.length = 500;
+  return rec;
+}
+function runCommand(name, args, ctx) {
+  const spec = ALLOWED[String(name || "")];
+  const c = ctx || {};
+  const base = {
+    cmd: String(name || ""),
+    workspaceId: String(c.workspaceId || activeWorkspaceId || ""),
+    tabId: c.tabId == null ? activeTabId : c.tabId,
+    at: Date.now()
+  };
+  if (!spec) {
+    return auditPush(Object.assign(base, { ok: false, error: "not-allowed", result: "مرفوض: أمر مش في الجدول" }));
+  }
+  for (const a of spec.args) {
+    if (args == null || args[a] === undefined || args[a] === null || String(args[a]) === "") {
+      return auditPush(Object.assign(base, { ok: false, error: "bad-args", result: "ناقص: " + a }));
+    }
+  }
+  if (spec.risky && !c.confirmed) {
+    return auditPush(Object.assign(base, { ok: false, error: "need-confirm", result: "محتاج تأكيد المستخدم" }));
+  }
+  /* التنفيذ الفعلي في ٧٠ — ٦٩ بيسجّل ويجهّز بس */
+  return auditPush(Object.assign(base, { ok: true, risky: !!spec.risky, executed: false, result: "مسجّل — التنفيذ في ٧٠" }));
+}
+
+ipcMain.handle("cmd:list", () => ({
+  ok: true,
+  allowed: Object.keys(ALLOWED).map(k => ({ name: k, risky: !!ALLOWED[k].risky, args: ALLOWED[k].args, note: ALLOWED[k].note })),
+  audit: cmdAuditLog.slice(0, 200)
+}));
+
+ipcMain.handle("cmd:run", (event, payload) => {
+  const p = payload || {};
+  return { ok: true, rec: runCommand(p.name, p.args || {}, { confirmed: !!p.confirmed, workspaceId: p.workspaceId, tabId: p.tabId }) };
+});
 
 ipcMain.handle("tasks:list", () => ({
   tasks,
@@ -2762,6 +3180,9 @@ ipcMain.handle("tasks:run", async (event, id) => {
   if (!w || w.access !== "full") {
     return { ok: false, error: "read-only", workspaceId: wsId, workspaceName: (w && w.name) || "" };
   }
+  if (t.kind === "wa_reply" && !bankFor(wsId).seeded) {
+    return { ok: false, error: "need-bank", workspaceId: wsId, workspaceName: (w && w.name) || "" };
+  }
   try { await runTaskOnce(t); return { ok: true }; }
   catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
 });
@@ -2795,7 +3216,14 @@ ipcMain.handle("tasks:test-reply", async (event, payload) => {
     const p = typeof payload === "string" ? { text: payload } : (payload || {});
     const sample = String(p.text || "السلام عليكم، عايز أعرف السعر والمواعيد").slice(0, 500);
     const task = p.task || tasks.find(t => t.on) || { brief: {} };
+    const wsIdT = (p.task && p.task.workspaceId) || activeWorkspaceId;
+    const bankT = bankFor(wsIdT);
     const out = await waAiReply(sample, task, null, "");
+    if (!bankT.seeded) return { ok: true, preview: null, sent: false, blocked: "no-bank", reason: "بنك الإجابات فاضي — مفيش رد هيتكتب." };
+    if (!out) return { ok: true, preview: null, sent: false, blocked: "no-answer" };
+    if (/^\[\[ASK\]\]/.test(out)) return { ok: true, preview: out, sent: false, blocked: "needs-answer", question: String(out).replace(/^\[\[ASK\]\]\s*/, "") };
+    const badT = bankNumbersOutside(out, wsIdT);
+    if (badT.length) return { ok: true, preview: out, sent: false, blocked: "numbers", numbers: badT };
     return { ok: true, preview: out, sent: false };
   } catch (e) {
     return { ok: false, error: String((e && e.message) || e) };
@@ -3420,7 +3848,7 @@ async function agentRunOne(instr){
 }
 
 
-/* ===== إرجاع النتيجة: يكتبها على الريبو لو فيه توكن، وإلا يرفعها على paste.rs ===== */
+/* ===== إرجاع النتيجة: يكتبها على ريبو المستخدم لو فيه توكن، وإلا على الجهاز بس ===== */
 function ghApi(method, path, token, body) {
   return new Promise((resolve, reject) => {
     const data = body ? Buffer.from(JSON.stringify(body), "utf8") : null;
@@ -3446,22 +3874,6 @@ function ghApi(method, path, token, body) {
   });
 }
 
-async function pasteReport(text) {
-  return new Promise(resolve => {
-    const body = Buffer.from(String(text || ""), "utf8");
-    const req = https.request({
-      hostname: "paste.rs", path: "/", method: "POST",
-      headers: { "Content-Type": "text/plain; charset=utf-8", "Content-Length": body.length },
-      timeout: 15000
-    }, res => {
-      let d = ""; res.on("data", c => { d += c; });
-      res.on("end", () => resolve(String(d).trim()));
-    });
-    req.on("timeout", () => req.destroy());
-    req.on("error", () => resolve(""));
-    req.write(body); req.end();
-  });
-}
 
 async function reportBack(rec) {
   const c = readCfg();
@@ -3481,8 +3893,12 @@ async function reportBack(rec) {
   }
   let url = "";
   if (!where) {
-    url = await pasteReport("ANJZ " + (rec.say || "") + "\n\n" + (rec.out || ""));
-    where = url ? "paste" : "none";
+    /* مفيش توكن جيتهاب: النتيجة بتتسجل على الجهاز بس — مفيش رفع لأي مكان */
+    try {
+      fs.mkdirSync(app.getPath("userData"), { recursive: true });
+      fs.appendFileSync(path.join(app.getPath("userData"), "agent-out.log"), JSON.stringify(rec) + "\n");
+      where = "local";
+    } catch (e) { where = "none"; }
   }
   return { where: where, url: url };
 }
@@ -3590,7 +4006,7 @@ ipcMain.handle("src:test", async () => {
   return { ok: !err, base: cfg.base, bytes: raw.length, items: items, note: err || note, say: srcState.say, out: srcState.out, on: cfg.on };
 });
 
-app.whenReady().then(() => { applyStagedUpdate(); loadTasks(); setTimeout(() => { try { extLoadAll(); } catch (e) {} }, 2500); startTaskTimer(); setTimeout(() => { try { startTg(); } catch (e) {} }, 1800); setTimeout(() => { try { startAgent(); } catch (e) {} }, 9000); setTimeout(() => { try { checkForUpdate(); } catch (e) {} }, 12000); });
+app.whenReady().then(() => { applyStagedUpdate(); loadTasks(); setTimeout(() => { try { extLoadAll(); } catch (e) {} }, 2500); startTaskTimer(); setTimeout(() => { try { startTg(); } catch (e) {} }, 1800); setTimeout(() => { try { startAgent(); } catch (e) {} }, 9000); setTimeout(() => { try { checkForUpdate(); } catch (e) {} }, 12000); setTimeout(() => { try { ensureShortcuts(); } catch (e) {} }, 4000); });
 
 app.whenReady().then(() => {
   loadWorkspaces();

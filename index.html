@@ -361,6 +361,48 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 .ws-chip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--chrome-2);font-size:12px}
 .serves h2{font-size:13px;color:var(--muted);margin:14px 0 6px;font-weight:600}
 .served-list{margin:0;padding-inline-start:18px;font-size:12.5px;line-height:2;color:var(--text)}
+/* ===== بنك الإجابات ===== */
+.as-tabs{display:flex;gap:6px;margin:2px 0 6px}
+.as-tab{flex:1;padding:7px 8px;border:1px solid var(--line);background:transparent;color:var(--text-soft);border-radius:8px;font-family:inherit;font-size:12px;cursor:pointer}
+.as-tab.on{background:rgba(98,213,194,.14);border-color:rgba(98,213,194,.5);color:var(--accent);font-weight:700}
+.as-tab .m-val{margin-inline-start:6px;color:var(--accent)}
+#bankQs textarea,#bankNeeds input,#bankNewQ,#bankNewA{width:100%;padding:8px;background:var(--input);border:1px solid var(--line);border-radius:8px;color:var(--text);font-family:inherit;font-size:12.5px;outline:none;margin-bottom:6px}
+#bankSave,#bankAddBtn{width:100%;padding:9px;border-radius:8px;border:0;background:var(--accent);color:#04211c;font-weight:700;font-family:inherit;cursor:pointer;margin-bottom:8px}
+#bankNeeds .as-section{border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px}
+/* ===== الخزنة والمشاركة ===== */
+.v-note.v-strong{color:var(--text);font-weight:700;font-size:12.5px;margin-bottom:4px}
+.v-count{font-size:11.5px;color:var(--muted);border:1px dashed var(--line);border-radius:8px;padding:7px 10px;text-align:center;margin-bottom:10px}
+.v-lock{display:inline-flex;vertical-align:-2px;margin-inline-end:6px;color:var(--accent)}
+.v-old{display:inline-block;font-size:10.5px;color:#f5c451;border:1px solid rgba(245,196,81,.4);background:rgba(245,196,81,.1);border-radius:6px;padding:1px 6px;margin-inline-start:6px}
+.v-note{font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.7}
+.v-top{display:flex;gap:8px;margin-bottom:8px}
+.v-top input{flex:1}
+.v-top button,.v-passrow button{padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;font-family:inherit;font-size:12px;cursor:pointer}
+.v-top button.v-primary{background:var(--accent);color:#04211c;border:0;font-weight:700}
+#vaultForm input,#vaultSearch,#shareText,#vaultForm textarea{width:100%;padding:8px;background:var(--input);border:1px solid var(--line);border-radius:8px;color:var(--text);font-family:inherit;font-size:12.5px;outline:none;margin-bottom:8px}
+.v-passrow{display:flex;gap:6px;align-items:flex-start}
+.v-passrow input{flex:1}
+.v-row{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.v-name{font-size:12.5px;font-weight:700}
+.v-user{font-size:11.5px;color:var(--muted);margin:2px 0 6px;word-break:break-all}
+.v-bar{display:flex;gap:6px}
+.v-bar button{padding:5px 10px;border-radius:7px;border:1px solid var(--line);background:transparent;color:inherit;font-family:inherit;font-size:11.5px;cursor:pointer}
+.v-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;letter-spacing:3px;text-align:center;padding:12px;border:1px dashed var(--line);border-radius:10px;margin-bottom:10px;color:var(--accent);direction:ltr}
+/* ===== شريط التسجيل ===== */
+#recBar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:9000;background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:10px 14px;min-width:min(560px,92vw);max-width:min(680px,94vw)}
+#recLive{display:flex;gap:8px;align-items:baseline;font-size:12px;color:var(--text-soft);margin-bottom:8px;max-height:64px;overflow:auto}
+#recLive b{color:var(--accent);font-size:11.5px;flex:none}
+#recLiveText{line-height:1.6}
+.rec-row{display:flex;align-items:center;gap:10px;direction:ltr}
+#recDot{width:9px;height:9px;border-radius:50%;background:#f2545b;flex:none;animation:recPulse 1s infinite}
+@keyframes recPulse{0%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}100%{opacity:.25;transform:scale(.8)}}
+#recTime{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:var(--text);min-width:62px;direction:ltr;text-align:center}
+#recCancel{border:0;background:transparent;color:var(--muted);font-family:inherit;font-size:12px;cursor:pointer;flex:none}
+#recWave{flex:1;height:40px;min-width:120px;display:block}
+#recPause{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--text-soft);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.rec-send{width:34px;height:34px;border-radius:50%;border:0;background:#3b82f6;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;transition:opacity .2s}
+.rec-send[disabled]{opacity:.35;cursor:default}
+#recBtn{flex:none}
 </style>
 </head>
 <body>
@@ -411,6 +453,15 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
         <div class="m-user"><span data-i18n="m.currentuser">المستخدم الحالي</span><span class="m-val" id="userVal">—</span></div>
       </div>
       <div class="m-sec">
+      <div class="m-sec">
+        <div class="m-head">الأمان والمشاركة</div>
+        <button id="vaultBtn" type="button"><span>الخزنة</span><span class="m-val" id="vaultCount">0</span></button>
+        <button id="shareBtn" type="button"><span>شارك أنجاز</span><span class="m-val">كود</span></button>
+      </div>
+      <div class="m-sec">
+        <button id="featureBtn" type="button"><span>اطلب ميزة</span><span class="m-val">جديد</span></button>
+      </div>
+      <div class="m-sec">
         <button id="aboutBtn" type="button"><span data-i18n="m.about">عن ANJZ</span><span class="m-val" id="verVal">—</span></button>
       </div>
     </div>
@@ -419,9 +470,9 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 
 <div id="cmdBar">
   <input id="cmdInput" type="text" placeholder="اكتب طلبك بأي لغة وبأي طريقة — قول اللي إنت عايزه" onkeydown="if(event.key==='Enter')runCmd()">
-  <button id="cmdAttach" type="button" title="ملف" onclick="document.getElementById('cmdFile').click()">📎</button>
+  <button id="cmdAttach" type="button" title="ملف" onclick="document.getElementById('cmdFile').click()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"></path></svg></button>
   <input id="cmdFile" type="file" accept="image/*,application/pdf,.txt,.md,.csv,.json" multiple hidden>
-  <button id="cmdMic" type="button" title="اتكلم" onclick="startVoiceFor('cmdInput', this)">🎤</button>
+  <button id="cmdMic" type="button" title="اتكلم" onclick="startVoiceFor('cmdInput', this)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v3"></path></svg></button>
   <button id="cmdGo" type="button" onclick="runCmd()">نفّذ</button>
 </div>
 <div id="cmdMsg"></div>
@@ -447,10 +498,10 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
     <div id="bmWrap">
       <button id="bmStar" type="button" title="احفظ الصفحة" data-i18n-title="nav.save">☆</button>
     </div>
-    <button id="micBtn" type="button" title="اكتب بالصوت" onclick="startVoiceFor('url', this)">🎤</button>
+    <button id="micBtn" type="button" title="اكتب بالصوت" onclick="startVoiceFor('url', this)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v3"></path></svg></button>
     <button onclick="openSite()" data-i18n="nav.go">انتقال</button>
   </div>
-  <button id="qaBtn" type="button" title="أدوات الصفحة: لخّص · ترجم · المهم" onclick="setPanel(true)">⚡</button>
+  <button id="qaBtn" type="button" title="أدوات الصفحة: لخّص · ترجم · المهم" onclick="setPanel(true)"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"></path></svg></button>
   <button id="toolsBtn" type="button" title="كل الأدوات في مكان واحد">الأدوات</button>
   <button id="extBtn" type="button" title="الإضافات — ضيف إضافة كروم من فولدر">الإضافات<span class="m-val" id="extCount">0</span></button>
   <button id="togglePanel" type="button" title="المساعد (Ctrl+Shift+A)" data-i18n="nav.assistant">المساعد</button>
@@ -465,6 +516,96 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
   <div id="capBody" hidden></div>
 </div>
 
+
+<div id="recBar" hidden>
+  <div id="recLive" hidden><b>بيسمع…</b><span id="recLiveText"></span></div>
+  <div class="rec-row">
+    <span id="recDot"></span>
+    <span id="recTime">0:00,0</span>
+    <button id="recCancel" type="button">إلغاء</button>
+    <canvas id="recWave" height="40"></canvas>
+    <button id="recPause" type="button" title="إيقاف مؤقت"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3.5" height="14" rx="1"></rect><rect x="13.5" y="5" width="3.5" height="14" rx="1"></rect></svg></button>
+    <button id="recSend" type="button" class="rec-send" disabled title="حط النص في الخانة"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z"></path></svg></button>
+  </div>
+</div>
+
+<div id="vaultBox" class="modal-back" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <b>الخزنة</b>
+      <button id="vaultClose" class="icon-btn" type="button" title="إغلاق">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="v-note v-strong">كل باسورداتك متشفرة على جهازك. مبتطلعش من هنا.</p>
+      <div class="v-count">اللي بيطلع من جهازك تلاتة بس: سؤالك للمساعد · فحص التحديث · بوت تليجرام لو ربطته.</div>
+      <p class="v-note">وكمان: نتيجة أوامر الوكيل تروح على ريبو جيتهاب بتاعك — بس لو انت ضبطت التوكن بنفسك.</p>
+      <p class="v-note">مفيش سحابة. مفيش رفع. لو مسحت أنجاز تمسح معاه — خد نسخة احتياطية.</p>
+      <div class="v-top">
+        <input id="vaultSearch" type="text" dir="auto" data-nomic="1" placeholder="ابحث بالاسم أو الموقع">
+        <button id="vaultNew" type="button">جديد</button>
+      </div>
+      <div id="vaultList"></div>
+      <div id="vaultForm" hidden>
+        <input id="vName" type="text" dir="auto" data-nomic="1" placeholder="الاسم (مثال: جيميل الشغل)">
+        <input id="vSite" type="text" dir="auto" data-nomic="1" placeholder="الموقع (مثال: gmail.com)">
+        <input id="vUser" type="text" dir="auto" data-nomic="1" placeholder="اسم المستخدم أو الإيميل">
+        <div class="v-passrow">
+          <input id="vPass" type="password" dir="ltr" data-nomic="1" placeholder="الباسورد">
+          <button id="vGen" type="button" title="مولّد باسورد قوي">مولّد</button>
+          <button id="vShow" type="button">إظهار</button>
+        </div>
+        <div class="v-top">
+          <button id="vSave" type="button" class="v-primary">حفظ</button>
+          <button id="vCancel" type="button">إلغاء</button>
+        </div>
+        <div id="vMsg" class="as-info"></div>
+      </div>
+      <div class="v-top" style="margin-top:10px">
+        <button id="vaultExport" type="button">تصدير CSV</button>
+        <button id="vaultImportBtn" type="button">استيراد CSV</button>
+        <input id="vaultFile" type="file" accept=".csv,text/csv" hidden>
+      </div>
+      <div class="as-info">التصدير ملف نص صريح — خزّنه في مكان آمن أو امسحه بعد ما تخلص.</div>
+    </div>
+  </div>
+</div>
+
+<div id="shareBox" class="modal-back" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <b>ادعُ صديقًا إلى أنجاز</b>
+      <button id="shareClose" class="icon-btn" type="button" title="إغلاق">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="v-note">كود دعوتك ورسالة جاهزة تبعتها لصاحبك.</p>
+      <div class="v-count">مفيش عدّاد لحد ما يبقى فيه سيرفر</div>
+      <div class="v-code" id="shareCode">—</div>
+      <textarea id="shareText" dir="auto" rows="5" readonly></textarea>
+      <div class="v-top">
+        <button id="shareCopyCode" type="button">انسخ الكود</button>
+        <button id="shareCopyAll" type="button" class="v-primary">انسخ الرسالة</button>
+      </div>
+      <div id="shareMsg" class="as-info"></div>
+    </div>
+  </div>
+</div>
+
+<div id="featBox" class="modal-back" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <b>اطلب ميزة</b>
+      <button id="featClose" class="icon-btn" type="button" title="إغلاق">×</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12px;color:var(--muted);margin:0 0 8px">اكتب اللي ناقصك في أنجاز. الطلب بيتسجل على جهازك وبيوصل لصاحبه.</p>
+      <textarea id="featText" dir="auto" rows="4" style="width:100%;padding:8px;background:var(--input);border:1px solid var(--line);border-radius:8px;color:var(--text);font-family:inherit;font-size:12.5px;outline:none" placeholder="مثال: عايز زر يبعت عرض السعر على واتساب"></textarea>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button id="featSave" type="button" style="flex:1;background:var(--accent);color:#04211c;border:0;border-radius:8px;padding:9px;font-weight:700">إرسال</button>
+      </div>
+      <div id="featMsg" style="margin-top:10px;font-size:12px;color:var(--accent)"></div>
+    </div>
+  </div>
+</div>
 
 <div id="tgBox" class="modal-back" hidden>
   <div class="modal" role="dialog" aria-modal="true">
@@ -531,7 +672,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
         <div class="tk-easy">
           <textarea id="tkPlain" rows="2" placeholder="اكتب بالبلدي اللي عايزه — مثال: عايز حد يرد على عملاء مركز صيانة عربيات في مدينة نصر ويحجزلهم ميعاد"></textarea>
           <div class="tk-easy-row">
-            <button id="tkPlainMic" type="button" title="اكتب بالصوت" onclick="startVoiceFor('tkPlain', this)">🎤</button>
+            <button id="tkPlainMic" type="button" title="اكتب بالصوت" onclick="startVoiceFor('tkPlain', this)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v3"></path></svg></button>
             <button id="tkPlainGo" type="button" class="tk-primary">جهّزه</button>
           </div>
           <div id="tkPlainMsg" class="tk-meta"></div>
@@ -729,8 +870,10 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
     <div class="modal-body">
       <div class="modal-ver"><span id="aboutVer">0.1.0</span><span data-i18n="about.date">١٩ ديسمبر ٢٠٢٦</span></div>
       <div style="margin:6px 0 10px;padding:7px 10px;border:1px solid var(--accent);border-radius:8px;font-size:12px;color:var(--accent)">
-        الإصدار الحالي: <b>build 23</b> · ١٩ ديسمبر ٢٠٢٦
+        الإصدار الحالي: <b id="aboutBuild">build 69</b> · ١٩ ديسمبر ٢٠٢٦
       </div>
+      <div class="v-count" style="text-align:start">اللي بيطلع من جهازك تلاتة بس: سؤالك للمساعد · فحص التحديث · بوت تليجرام لو ربطته.</div>
+      <p class="v-note">وكمان: نتيجة أوامر الوكيل تروح على ريبو جيتهاب بتاعك — بس لو انت ضبطت التوكن بنفسك.</p>
       <div data-i18n="about.lead">مساحة عمل ذكية: متصفح + إدارة أعمال + مساعد، في برنامج واحد على جهازك.</div>
       <h5 data-i18n="about.new">إيه الجديد في النسخة دي</h5>
       <ul>
@@ -806,6 +949,11 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
       <strong data-i18n="as.title">المساعد الذكي</strong>
       <button id="closePanel" class="icon-btn" type="button" title="إغلاق" data-i18n-title="as.close">×</button>
     </div>
+    <div class="as-tabs">
+      <button id="asTabChat" class="as-tab on" type="button">المساعد</button>
+      <button id="asTabBank" class="as-tab" type="button">بنك الإجابات<span class="m-val" id="bankBadge" hidden>!</span></button>
+    </div>
+    <div id="asChatPane">
     <p class="as-note" data-i18n="as.note">اقرأ الصفحة الأول، وبعدها اسأل. المساعد بيشتغل بمفتاحك المجاني — من ⋮ ← مفتاح المساعد.</p>
     <div class="qa-row">
       <button type="button" onclick="quickAsk('لخص الصفحة دي في ٥ نقاط بالعربي المصري، من غير مقدمات.')">لخّص</button>
@@ -823,8 +971,30 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
       <div id="chatLog"></div>
       <div class="as-input">
         <input id="chatInput" type="text" placeholder="اسأل المساعد..." data-i18n-ph="as.chat">
+        <button id="recBtn" type="button" data-nomic="1" title="سجّل صوتك (اضغط تبدأ، واضغط توقف)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v3"></path></svg></button>
         <button id="chatSend" type="button" data-i18n="as.send">إرسال</button>
       </div>
+    </div>
+    </div>
+    <div id="asBankPane" hidden>
+      <p class="as-note">الردود بتتكتب من البنك ده بس. أي حاجة مش موجودة هنا، أنجاز مش هيرد عليها — هيعلّمها «محتاج إجابة» وتظهر تحت.</p>
+      <div id="bankQs"></div>
+      <button id="bankSave" type="button">حفظ الإجابات</button>
+      <div id="bankMsg" class="as-info"></div>
+      <section class="as-section">
+        <h4>محتاج إجابة <span class="m-val" id="bankNeedsCount">0</span></h4>
+        <div id="bankNeeds"></div>
+      </section>
+      <section class="as-section">
+        <h4>أسئلة وإجابات زيادة</h4>
+        <div id="bankExtra"></div>
+      </section>
+      <section class="as-section">
+        <h4>ضيف سؤال جديد</h4>
+        <input id="bankNewQ" type="text" dir="auto" data-nomic="1" placeholder="السؤال اللي العملاء بيسألوه">
+        <input id="bankNewA" type="text" dir="auto" data-nomic="1" placeholder="الإجابة الصح">
+        <button id="bankAddBtn" type="button">ضيف للبنك</button>
+      </section>
     </div>
   </aside>
 </div>
@@ -832,6 +1002,9 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 <footer>ANJZ · Intelligent Business Workspace<span id="adBlock"></span></footer>
 
 <script>
+
+/* أيقونة المايك كرسم — مفيش اعتماد على فونت الإيموجي */
+var MIC_SVG='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v3"></path></svg>';
 
 /* افتح الصفحة الحالية في المتصفح الشخصي (كروم ببروفايلاتك) */
 async function openInChrome(){
@@ -1191,7 +1364,7 @@ function allMicButtons(){
 }
 
 function resetMics(){
-  allMicButtons().forEach(function(b){ try{ b.textContent="🎤"; b.classList.remove("rec"); }catch(e){} });
+  allMicButtons().forEach(function(b){ try{ b.innerHTML=MIC_SVG; b.classList.remove("rec"); }catch(e){} });
   micActiveBtn=null;
 }
 
@@ -1659,6 +1832,8 @@ function attachMics(){
       if(el.dataset.mic==="1") return;
       if(el.id==="url") return;               /* ليه مايك جنبه في الشريط */
       if(el.readOnly) return;
+      if(el.type==="password"||el.type==="file"||el.type==="hidden") return;
+      if(el.getAttribute && el.getAttribute("data-nomic")==="1") return;
       if(el.offsetParent===null) return;      /* مخفي دلوقتي — هيترصد لما يظهر */
       const parent=el.parentElement;
       if(!parent) return;
@@ -1667,7 +1842,7 @@ function attachMics(){
       if(cs.position==="static") parent.style.position="relative";
       const b=document.createElement("button");
       b.type="button";
-      b.textContent="🎤";
+      b.innerHTML=MIC_SVG;
       b.title="اكتب بالصوت";
       b.setAttribute("aria-label","اكتب بالصوت");
       b.setAttribute("data-micbtn","1");
@@ -1885,6 +2060,7 @@ const assistant=document.getElementById("assistant");
 const togglePanelBtn=document.getElementById("togglePanel");
 
 function setPanel(open){
+  if(open){ setTimeout(function(){ try{ bankLoad().then(function(){ if(!bankState.seeded) bankTab("bank"); }); }catch(e){} }, 80); }
   panelOpen=open;
   assistant.hidden=!open;
   togglePanelBtn.classList.toggle("on",open);
@@ -3030,6 +3206,7 @@ document.getElementById("aboutBtn").addEventListener("click",()=>{
   const av=document.getElementById("aboutVer");
   if(av && v && v!=="—") av.textContent=v;
   aboutBox.hidden=false;
+  try{ window.anjzBrowser.srcGet().then(function(r){ if(r&&r.build){ var el=document.getElementById("aboutBuild"); if(el) el.textContent="build "+r.build; } }); }catch(e){}
   closeMore();
 });
 document.getElementById("aboutClose").addEventListener("click",()=>{ aboutBox.hidden=true; });
@@ -3173,6 +3350,724 @@ function toggleViewMode(){
   try{ window.anjzBrowser.viewMode(next); }catch(e){}
   setTimeout(function(){ if(b) b.disabled=false; },1500);
 }
+
+/* ================= بنك الإجابات (واجهة) ================= */
+var BANK_QS = [
+  { key: "prices",   q: "الأسعار: إيه أسعارك بالظبط؟ (كل سعر واسمه)", ph: "مثال: كورولا ٢٠٢٠ — ٤٥٠ ألف" },
+  { key: "hours",    q: "المواعيد: بتفتح وتقفل إمتى، والرد متاح إمتى؟", ph: "مثال: من ١٠ص لـ١٠م ما عدا الجمعة" },
+  { key: "delivery", q: "التوصيل: بتوصلوا فين، بكام، وفي مدة قد إيه؟", ph: "مثال: القاهرة والجيزة — ٣٠ جنيه — ساعتين" },
+  { key: "booking",  q: "طريقة الحجز: العميل يحجز إزاي، ومحتاجين منه إيه؟", ph: "مثال: الاسم والرقم والموديل، والتأكيد في ٢٤ ساعة" },
+  { key: "banned",   q: "إيه اللي ممنوع تقوله للعميل؟", ph: "مثال: ممنوع خصومات أو وعود بمواعيد" }
+];
+var bankState = { wsId: null, seeded: false, qa: [], needs: [] };
+
+function bankApi(){ return window.anjzBrowser || {}; }
+function bankCurWs(){ try { return (typeof wsActive !== "undefined" && wsActive) ? wsActive : null; } catch (e) { return null; } }
+
+async function bankLoad(){
+  var a = bankApi();
+  if (!a.bankGet) return;
+  try {
+    var r = await a.bankGet(bankCurWs());
+    if (r && r.ok) {
+      bankState = { wsId: r.wsId, seeded: !!r.seeded, qa: r.qa || [], needs: r.needs || [] };
+      bankRender();
+    }
+  } catch (e) {}
+}
+
+function bankMsg(txt){
+  var m = document.getElementById("bankMsg");
+  if (!m) return;
+  m.textContent = txt || "";
+  if (txt) setTimeout(function(){ if (m.textContent === txt) m.textContent = ""; }, 2500);
+}
+
+function bankRender(){
+  var box = document.getElementById("bankQs");
+  if (!box) return;
+  box.innerHTML = "";
+  BANK_QS.forEach(function(q){
+    var found = (bankState.qa || []).filter(function(x){ return x && x.key === q.key; })[0];
+    var wrap = document.createElement("div");
+    wrap.className = "as-section";
+    var h = document.createElement("h4");
+    h.textContent = q.q;
+    var ta = document.createElement("textarea");
+    ta.dir = "auto";
+    ta.rows = 2;
+    ta.setAttribute("data-bq", q.key);
+    ta.placeholder = q.ph;
+    ta.value = found ? String(found.a || "") : "";
+    wrap.appendChild(h);
+    wrap.appendChild(ta);
+    box.appendChild(wrap);
+  });
+
+  var extraBox = document.getElementById("bankExtra");
+  if (extraBox) {
+    extraBox.innerHTML = "";
+    var extra = (bankState.qa || []).filter(function(x){ return x && !x.key; });
+    if (!extra.length) {
+      var e0 = document.createElement("div");
+      e0.className = "as-info";
+      e0.textContent = "مفيش.";
+      extraBox.appendChild(e0);
+    }
+    extra.forEach(function(x){
+      var row = document.createElement("div");
+      row.className = "as-info";
+      row.textContent = String(x.q || "") + " — " + String(x.a || "");
+      extraBox.appendChild(row);
+    });
+  }
+
+  var nb = document.getElementById("bankNeeds");
+  var nc = document.getElementById("bankNeedsCount");
+  if (nc) nc.textContent = String((bankState.needs || []).length);
+  if (nb) {
+    nb.innerHTML = "";
+    if (!(bankState.needs || []).length) {
+      var e = document.createElement("div");
+      e.className = "as-info";
+      e.textContent = "مفيش أسئلة معلّقة.";
+      nb.appendChild(e);
+    }
+    (bankState.needs || []).forEach(function(n){
+      var card = document.createElement("div");
+      card.className = "as-section";
+      var h = document.createElement("h4");
+      h.textContent = String(n.q || "");
+      var inp = document.createElement("input");
+      inp.type = "text";
+      inp.dir = "auto";
+      inp.placeholder = "الإجابة الصح اللي أنجاز يستخدمها";
+      var save = document.createElement("button");
+      save.type = "button";
+      save.textContent = "حفظ في البنك";
+      save.onclick = async function(){
+        var a = bankApi();
+        if (!a.bankAnswer) return;
+        var r = await a.bankAnswer({ wsId: bankState.wsId, id: n.id, a: inp.value });
+        if (r && r.ok) { bankState.qa = r.qa || bankState.qa; bankState.needs = r.needs || []; bankRender(); bankMsg("اتحفظت."); }
+        else bankMsg("اكتب الإجابة الأول.");
+      };
+      var drop = document.createElement("button");
+      drop.type = "button";
+      drop.textContent = "شيل";
+      drop.onclick = async function(){
+        var a = bankApi();
+        if (!a.bankDrop) return;
+        var r = await a.bankDrop({ wsId: bankState.wsId, id: n.id });
+        if (r && r.ok) { bankState.needs = r.needs || []; bankRender(); }
+      };
+      var bar = document.createElement("div");
+      bar.className = "as-input";
+      bar.appendChild(inp);
+      bar.appendChild(save);
+      bar.appendChild(drop);
+      card.appendChild(h);
+      card.appendChild(bar);
+      nb.appendChild(card);
+    });
+  }
+
+  var badge = document.getElementById("bankBadge");
+  if (badge) {
+    var cnt = (bankState.needs || []).length;
+    badge.hidden = !(cnt || !bankState.seeded);
+    badge.textContent = cnt ? String(cnt) : "!";
+  }
+}
+
+async function bankSaveAll(){
+  var a = bankApi();
+  if (!a.bankSave) { bankMsg("الجسر مش متحدّث."); return; }
+  var qa = [];
+  (bankState.qa || []).forEach(function(x){ if (x && !x.key) qa.push(x); });
+  var filled = 0;
+  BANK_QS.forEach(function(q){
+    var ta = document.querySelector('textarea[data-bq="' + q.key + '"]');
+    var v = ta ? String(ta.value || "").trim() : "";
+    if (v) { qa.push({ key: q.key, q: q.q, a: v }); filled++; }
+  });
+  if (!filled) { bankMsg("لازم تجاوب سؤال واحد على الأقل."); return; }
+  var r = await a.bankSave({ wsId: bankState.wsId, qa: qa });
+  if (r && r.ok) { await bankLoad(); bankMsg("اتحفظ. أنجاز هيرد من البنك ده بس."); }
+  else bankMsg("مقدرتش أحفظ.");
+}
+
+async function bankAddNew(){
+  var a = bankApi();
+  var q = document.getElementById("bankNewQ");
+  var an = document.getElementById("bankNewA");
+  if (!a.bankAdd || !q || !an) return;
+  var r = await a.bankAdd({ wsId: bankState.wsId, q: q.value, a: an.value });
+  if (r && r.ok) { q.value = ""; an.value = ""; bankState.qa = r.qa || []; bankRender(); bankMsg("اتضاف."); }
+  else bankMsg("اكتب السؤال والإجابة.");
+}
+
+function bankTab(which){
+  var chat = document.getElementById("asChatPane");
+  var bank = document.getElementById("asBankPane");
+  var tc = document.getElementById("asTabChat");
+  var tb = document.getElementById("asTabBank");
+  if (!chat || !bank) return;
+  var onBank = which === "bank";
+  chat.hidden = onBank;
+  bank.hidden = !onBank;
+  if (tc) tc.className = "as-tab" + (onBank ? "" : " on");
+  if (tb) tb.className = "as-tab" + (onBank ? " on" : "");
+  if (onBank) bankLoad();
+}
+
+document.addEventListener("DOMContentLoaded", function(){
+  var tc = document.getElementById("asTabChat");
+  var tb = document.getElementById("asTabBank");
+  if (tc) tc.addEventListener("click", function(){ bankTab("chat"); });
+  if (tb) tb.addEventListener("click", function(){ bankTab("bank"); });
+  var sb = document.getElementById("bankSave");
+  if (sb) sb.addEventListener("click", bankSaveAll);
+  var ab = document.getElementById("bankAddBtn");
+  if (ab) ab.addEventListener("click", bankAddNew);
+  var fb = document.getElementById("featureBtn");
+  if (fb) fb.addEventListener("click", function(){ var box = document.getElementById("featBox"); if (box) box.hidden = false; });
+  var fx = document.getElementById("featClose");
+  if (fx) fx.addEventListener("click", function(){ var box = document.getElementById("featBox"); if (box) box.hidden = true; });
+  var fs = document.getElementById("featSave");
+  if (fs) fs.addEventListener("click", async function(){
+    var a = bankApi();
+    var t = document.getElementById("featText");
+    var m = document.getElementById("featMsg");
+    if (!a.featureAdd || !t) return;
+    var r = await a.featureAdd(t.value);
+    if (r && r.ok) {
+      t.value = "";
+      if (m) {
+        m.textContent = "وصل.";
+        setTimeout(function(){ var box = document.getElementById("featBox"); if (box) box.hidden = true; if (m) m.textContent = ""; }, 1200);
+      }
+    } else if (m) m.textContent = "اكتب الطلب الأول.";
+  });
+  bankLoad();
+});
+
+
+/* ================= الخزنة ================= */
+var vaultItems = [];
+var vaultEditId = null;
+var vaultHideTimer = null;
+
+function vEl(id){ return document.getElementById(id); }
+function vaultMsg(txt){
+  var m = vEl("vMsg");
+  if (!m) return;
+  m.textContent = txt || "";
+  if (txt) setTimeout(function(){ if (m.textContent === txt) m.textContent = ""; }, 2500);
+}
+
+async function vaultLoad(){
+  var a = bankApi();
+  if (!a.vaultList) return;
+  var q = vEl("vaultSearch");
+  var r = await a.vaultList(q ? q.value : "");
+  if (r && r.ok) {
+    vaultItems = r.items || [];
+    var c = vEl("vaultCount");
+    if (c) c.textContent = String(vaultItems.length);
+    vaultRender();
+  }
+}
+
+function vaultRender(){
+  var box = vEl("vaultList");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!vaultItems.length) {
+    var e = document.createElement("div");
+    e.className = "as-info";
+    e.textContent = "الخزنة فاضية. اضغط «جديد» وضيف أول باسورد.";
+    box.appendChild(e);
+    return;
+  }
+  vaultItems.forEach(function(it){
+    var row = document.createElement("div");
+    row.className = "v-row";
+    var nm = document.createElement("div");
+    nm.className = "v-name";
+    var lock = document.createElement("span");
+    lock.className = "v-lock";
+    lock.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>';
+    nm.appendChild(lock);
+    nm.appendChild(document.createTextNode(String(it.name || "") + (it.site ? " · " + it.site : "")));
+    if (it.updated && (Date.now() - Number(it.updated)) > 365 * 24 * 3600 * 1000) {
+      var oldTag = document.createElement("span");
+      oldTag.className = "v-old";
+      oldTag.textContent = "باسورد قديم";
+      nm.appendChild(oldTag);
+    }
+    var us = document.createElement("div");
+    us.className = "v-user";
+    us.textContent = String(it.user || "—");
+    var bar = document.createElement("div");
+    bar.className = "v-bar";
+
+    var bCopy = document.createElement("button");
+    bCopy.type = "button";
+    bCopy.textContent = "نسخ";
+    bCopy.onclick = async function(){
+      var r = await bankApi().vaultCopy(it.id);
+      vaultMsg(r && r.ok ? "اتنسخ للحافظة — هيتمسح بعد ٣٠ ثانية." : "مقدرتش أنسخ.");
+    };
+
+    var bEdit = document.createElement("button");
+    bEdit.type = "button";
+    bEdit.textContent = "تعديل";
+    bEdit.onclick = function(){ vaultForm(it); };
+
+    var bDel = document.createElement("button");
+    bDel.type = "button";
+    bDel.textContent = "حذف";
+    bDel.onclick = async function(){
+      if (!window.confirm("تحذف «" + String(it.name || "") + "»؟")) return;
+      var r = await bankApi().vaultDelete(it.id);
+      if (r && r.ok) { if (vaultEditId === it.id) vaultHideForm(); vaultLoad(); }
+    };
+
+    bar.appendChild(bCopy);
+    bar.appendChild(bEdit);
+    bar.appendChild(bDel);
+    row.appendChild(nm);
+    row.appendChild(us);
+    row.appendChild(bar);
+    box.appendChild(row);
+  });
+}
+
+function vaultHideForm(){
+  vaultEditId = null;
+  var f = vEl("vaultForm");
+  if (f) f.hidden = true;
+  ["vName", "vSite", "vUser", "vPass"].forEach(function(id){ var e = vEl(id); if (e) e.value = ""; });
+  var p = vEl("vPass");
+  if (p) p.type = "password";
+  var sh = vEl("vShow");
+  if (sh) sh.textContent = "إظهار";
+  if (vaultHideTimer) { clearTimeout(vaultHideTimer); vaultHideTimer = null; }
+}
+
+async function vaultForm(it){
+  vaultEditId = it ? it.id : null;
+  var f = vEl("vaultForm");
+  if (!f) return;
+  f.hidden = false;
+  vEl("vName").value = it ? String(it.name || "") : "";
+  vEl("vSite").value = it ? String(it.site || "") : "";
+  vEl("vUser").value = it ? String(it.user || "") : "";
+  var p = vEl("vPass");
+  p.value = "";
+  p.type = "password";
+  p.placeholder = it ? "الباسورد الحالي (سيبه فاضي لو مش هتغيّره)" : "الباسورد";
+  if (it && it.hasPass) {
+    var r = await bankApi().vaultReveal(it.id);
+    if (r && r.ok) p.value = String(r.pass || "");
+  }
+  vEl("vName").focus();
+}
+
+async function vaultSave(){
+  var a = bankApi();
+  var name = (vEl("vName").value || "").trim();
+  if (!name) { vaultMsg("اكتب الاسم الأول."); return; }
+  var payload = { name: name, site: vEl("vSite").value, user: vEl("vUser").value, pass: vEl("vPass").value };
+  var r;
+  if (vaultEditId) { payload.id = vaultEditId; r = await a.vaultUpdate(payload); }
+  else { r = await a.vaultAdd(payload); }
+  if (r && r.ok) { vaultHideForm(); vaultLoad(); vaultMsg("اتحفظ."); }
+  else vaultMsg("مقدرتش أحفظ.");
+}
+
+function vaultShowPass(){
+  var p = vEl("vPass");
+  var b = vEl("vShow");
+  if (!p || !b) return;
+  if (p.type === "password") {
+    p.type = "text";
+    b.textContent = "إخفاء";
+    if (vaultHideTimer) clearTimeout(vaultHideTimer);
+    vaultHideTimer = setTimeout(function(){
+      if (p) p.type = "password";
+      if (b) b.textContent = "إظهار";
+    }, 30000);
+  } else {
+    p.type = "password";
+    b.textContent = "إظهار";
+    if (vaultHideTimer) { clearTimeout(vaultHideTimer); vaultHideTimer = null; }
+  }
+}
+
+async function vaultExportCsv(){
+  var r = await bankApi().vaultExport();
+  if (!r || !r.ok) return;
+  if (!window.confirm("التصدير ملف CSV نص صريح — أي حد يفتحه هيقرا كل الباسوردات. أكمل؟")) return;
+  try {
+    var blob = new Blob([r.csv], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "anjz-vault.csv";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    vaultMsg("اتصدّر " + r.count + " بند.");
+  } catch (e) { vaultMsg("مقدرتش أصدّر."); }
+}
+
+async function vaultImportCsv(file){
+  if (!file) return;
+  var txt = await file.text();
+  var r = await bankApi().vaultImport(txt);
+  if (r && r.ok) { vaultLoad(); vaultMsg("اتضاف " + r.added + " بند."); }
+  else vaultMsg("مقدرتش أستورد.");
+}
+
+/* ================= شارك أنجاز ================= */
+async function shareOpen(){
+  var box = vEl("shareBox");
+  if (box) box.hidden = false;
+  var r = await bankApi().inviteGet();
+  if (r && r.ok) {
+    vEl("shareCode").textContent = r.code;
+    vEl("shareText").value = r.message;
+  }
+}
+
+function shareMsg(txt){
+  var m = vEl("shareMsg");
+  if (!m) return;
+  m.textContent = txt || "";
+  if (txt) setTimeout(function(){ if (m.textContent === txt) m.textContent = ""; }, 2000);
+}
+
+async function copyText(txt){
+  try {
+    await navigator.clipboard.writeText(String(txt || ""));
+    return true;
+  } catch (e) {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = String(txt || "");
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      return true;
+    } catch (e2) { return false; }
+  }
+}
+
+document.addEventListener("DOMContentLoaded", function(){
+  var vb = vEl("vaultBtn");
+  if (vb) vb.addEventListener("click", function(){ var b = vEl("vaultBox"); if (b) { b.hidden = false; vaultLoad(); } });
+  var vc = vEl("vaultClose");
+  if (vc) vc.addEventListener("click", function(){ var b = vEl("vaultBox"); if (b) b.hidden = true; });
+  var vn = vEl("vaultNew");
+  if (vn) vn.addEventListener("click", function(){ vaultForm(null); });
+  var vs = vEl("vSave");
+  if (vs) vs.addEventListener("click", vaultSave);
+  var vx = vEl("vCancel");
+  if (vx) vx.addEventListener("click", vaultHideForm);
+  var vsh = vEl("vShow");
+  if (vsh) vsh.addEventListener("click", vaultShowPass);
+  var vg = vEl("vGen");
+  if (vg) vg.addEventListener("click", async function(){
+    var r = await bankApi().vaultGen({ length: 20, upper: true, digits: true, symbols: true });
+    if (r && r.ok) { var p = vEl("vPass"); p.value = r.pass; if (p.type === "password") vaultShowPass(); }
+  });
+  var vsearch = vEl("vaultSearch");
+  if (vsearch) vsearch.addEventListener("input", function(){ vaultLoad(); });
+  var vex = vEl("vaultExport");
+  if (vex) vex.addEventListener("click", vaultExportCsv);
+  var vim = vEl("vaultImportBtn");
+  if (vim) vim.addEventListener("click", function(){ var f = vEl("vaultFile"); if (f) f.click(); });
+  var vfile = vEl("vaultFile");
+  if (vfile) vfile.addEventListener("change", function(){ vaultImportCsv(vfile.files && vfile.files[0]); vfile.value = ""; });
+
+  var sb = vEl("shareBtn");
+  if (sb) sb.addEventListener("click", shareOpen);
+  var sc = vEl("shareClose");
+  if (sc) sc.addEventListener("click", function(){ var b = vEl("shareBox"); if (b) b.hidden = true; });
+  var scc = vEl("shareCopyCode");
+  if (scc) scc.addEventListener("click", async function(){
+    var ok = await copyText(vEl("shareCode").textContent);
+    shareMsg(ok ? "اتنسخ." : "مقدرتش أنسخ.");
+  });
+  var sca = vEl("shareCopyAll");
+  if (sca) sca.addEventListener("click", async function(){
+    var ok = await copyText(vEl("shareText").value);
+    shareMsg(ok ? "اتنسخت الرسالة." : "مقدرتش أنسخ.");
+  });
+});
+
+
+/* ================= الأوامر: التأكيد قبل الخطر (هيكل ٦٩) ================= */
+async function anjzRunCommand(name, args, ctx){
+  var a = bankApi();
+  if (!a.cmdList || !a.cmdRun) return { ok: false, error: "no-bridge" };
+  var list = await a.cmdList();
+  var spec = (list && list.allowed || []).filter(function(x){ return x.name === name; })[0];
+  if (!spec) return { ok: false, error: "not-allowed" };
+  var confirmed = false;
+  if (spec.risky) {
+    confirmed = window.confirm("أنفّذ «" + name + "»؟\n" + (spec.note || ""));
+    if (!confirmed) return { ok: false, error: "cancelled" };
+  }
+  return a.cmdRun({ name: name, args: args || {}, confirmed: confirmed, workspaceId: (ctx && ctx.workspaceId) || bankCurWs(), tabId: ctx && ctx.tabId });
+}
+
+
+/* ================= شريط تسجيل الصوت (شكل تليجرام) ================= */
+var rec = { stream:null, mr:null, chunks:[], ac:null, analyser:null, data:null, raf:0,
+            t0:0, paused:false, acc:0, timer:0, finalText:"", chunkTimer:0, levels:[], mime:"" };
+
+function recFmt(ms){
+  var t = Math.max(0, ms);
+  var m = Math.floor(t / 60000);
+  var s = Math.floor((t % 60000) / 1000);
+  var cs = Math.floor((t % 1000) / 10);
+  return m + ":" + (s < 10 ? "0" : "") + s + "," + (cs < 10 ? "0" : "") + cs;
+}
+
+function recEl(id){ return document.getElementById(id); }
+
+function recPickMime(){
+  var list = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/ogg"];
+  for (var i = 0; i < list.length; i++) {
+    try { if (window.MediaRecorder && MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {}
+  }
+  return "";
+}
+
+function recDraw(){
+  var cv = recEl("recWave");
+  if (!cv) return;
+  var ctx2 = cv.getContext("2d");
+  var w = cv.clientWidth || 300, h = cv.clientHeight || 40;
+  if (cv.width !== w) cv.width = w;
+  if (cv.height !== h) cv.height = h;
+  ctx2.clearRect(0, 0, w, h);
+  var bars = 56, gap = 2;
+  var bw = Math.max(2, Math.floor((w - (bars - 1) * gap) / bars));
+  var step = Math.max(1, Math.floor(rec.levels.length / bars));
+  var acc = getComputedStyle(document.documentElement).getPropertyValue("--accent") || "#62d5c2";
+  for (var i = 0; i < bars; i++) {
+    var v = 0;
+    for (var k = 0; k < step; k++) v = Math.max(v, rec.levels[i * step + k] || 0);
+    var bh = Math.max(3, Math.round(v * (h - 4)));
+    var x = i * (bw + gap);
+    var y = Math.round((h - bh) / 2);
+    var played = i * step < rec.levels.length - 1;
+    ctx2.fillStyle = played ? acc.trim() || "#62d5c2" : "rgba(255,255,255,.16)";
+    ctx2.beginPath();
+    if (ctx2.roundRect) { ctx2.roundRect(x, y, bw, bh, bw / 2); ctx2.fill(); }
+    else ctx2.fillRect(x, y, bw, bh);
+  }
+}
+
+function recLoop(){
+  if (!rec.analyser) return;
+  rec.analyser.getByteTimeDomainData(rec.data);
+  var sum = 0;
+  for (var i = 0; i < rec.data.length; i++) {
+    var d = (rec.data[i] - 128) / 128;
+    sum += d * d;
+  }
+  var rms = Math.sqrt(sum / rec.data.length);
+  rec.levels.push(Math.min(1, rms * 3.2));
+  if (rec.levels.length > 2000) rec.levels.shift();
+  recDraw();
+  rec.raf = requestAnimationFrame(recLoop);
+}
+
+function recTick(){
+  var el = recEl("recTime");
+  if (!el) return;
+  el.textContent = recFmt(rec.acc + (rec.paused ? 0 : Date.now() - rec.t0));
+}
+
+function recBlobToB64(blob, cb){
+  var fr = new FileReader();
+  fr.onload = function(){
+    var s = String(fr.result || "");
+    cb(s.indexOf(",") >= 0 ? s.split(",")[1] : s);
+  };
+  fr.readAsDataURL(blob);
+}
+
+async function recTranscribeChunk(blob){
+  if (!blob || !blob.size) return;
+  var a = bankApi();
+  if (!a.voiceTranscribe) return;
+  recBlobToB64(blob, async function(b64){
+    try {
+      var r = await a.voiceTranscribe({ data: b64, mime: blob.type || rec.mime || "audio/webm" });
+      if (r && r.ok && r.text) {
+        rec.finalText = (rec.finalText ? rec.finalText + " " : "") + String(r.text).trim();
+        var live = recEl("recLiveText");
+        if (live) live.textContent = rec.finalText;
+        var sb = recEl("recSend");
+        if (sb) sb.disabled = !rec.finalText.trim();
+      }
+    } catch (e) {}
+  });
+}
+
+function recStartChunk(){
+  var mt = rec.mime ? { mimeType: rec.mime } : undefined;
+  var mr;
+  try { mr = new MediaRecorder(rec.stream, mt); } catch (e) { try { mr = new MediaRecorder(rec.stream); } catch (e2) { return; } }
+  rec.mr = mr;
+  rec.chunks = [];
+  mr.ondataavailable = function(e){ if (e.data && e.data.size) rec.chunks.push(e.data); };
+  mr.onstop = function(){
+    var blob = new Blob(rec.chunks, { type: mr.mimeType || rec.mime || "audio/webm" });
+    recTranscribeChunk(blob);
+  };
+  try { mr.start(); } catch (e) {}
+}
+
+async function recStart(){
+  if (rec.stream) return;
+  var bar = recEl("recBar");
+  if (!bar) return;
+  var stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    alert("مش قادر أوصل للمايك. اتأكد من إذن المايك في ويندوز.");
+    return;
+  }
+  rec.stream = stream;
+  rec.mime = recPickMime();
+  rec.levels = [];
+  rec.finalText = "";
+  rec.acc = 0;
+  rec.paused = false;
+  rec.t0 = Date.now();
+  bar.hidden = false;
+  var live = recEl("recLive");
+  if (live) live.hidden = false;
+  var lt = recEl("recLiveText");
+  if (lt) lt.textContent = "";
+  var sb = recEl("recSend");
+  if (sb) sb.disabled = true;
+
+  try {
+    rec.ac = new (window.AudioContext || window.webkitAudioContext)();
+    var src = rec.ac.createMediaStreamSource(stream);
+    rec.analyser = rec.ac.createAnalyser();
+    rec.analyser.fftSize = 1024;
+    rec.data = new Uint8Array(rec.analyser.fftSize);
+    src.connect(rec.analyser);
+    recLoop();
+  } catch (e) {}
+
+  recStartChunk();
+  rec.timer = setInterval(recTick, 50);
+  rec.chunkTimer = setInterval(function(){
+    if (rec.paused) return;
+    if (!rec.mr) return;
+    try { rec.mr.stop(); } catch (e) {}
+    recStartChunk();
+  }, 3000);
+  recTick();
+  var rb = recEl("recBtn");
+  if (rb) rb.classList.add("on");
+}
+
+function recStopTracks(){
+  if (rec.raf) { cancelAnimationFrame(rec.raf); rec.raf = 0; }
+  if (rec.timer) { clearInterval(rec.timer); rec.timer = 0; }
+  if (rec.chunkTimer) { clearInterval(rec.chunkTimer); rec.chunkTimer = 0; }
+  if (rec.ac) { try { rec.ac.close(); } catch (e) {} rec.ac = null; }
+  rec.analyser = null;
+  if (rec.stream) {
+    try { rec.stream.getTracks().forEach(function(t){ t.stop(); }); } catch (e) {}
+    rec.stream = null;
+  }
+}
+
+async function recFinish(){
+  if (!rec.stream) return;
+  var wasPaused = rec.paused;
+  rec.paused = true;
+  var mr = rec.mr;
+  rec.mr = null;
+  if (mr) {
+    try { mr.stop(); } catch (e) {}
+  }
+  var waitStart = Date.now();
+  /* استنى آخر جزء يتحول نص (٣ ثواني كتير) */
+  while (Date.now() - waitStart < 6000 && !rec.finalText) {
+    await new Promise(function(r){ setTimeout(r, 250); });
+  }
+  recStopTracks();
+  var bar = recEl("recBar");
+  if (bar) bar.hidden = true;
+  var rb = recEl("recBtn");
+  if (rb) rb.classList.remove("on");
+  var text = String(rec.finalText || "").trim();
+  rec.finalText = "";
+  rec.acc = 0;
+  rec.paused = wasPaused;
+  return text;
+}
+
+function recCancel(){
+  var mr = rec.mr;
+  rec.mr = null;
+  if (mr) { try { mr.onstop = null; mr.stop(); } catch (e) {} }
+  recStopTracks();
+  rec.finalText = "";
+  rec.acc = 0;
+  rec.paused = false;
+  var bar = recEl("recBar");
+  if (bar) bar.hidden = true;
+  var rb = recEl("recBtn");
+  if (rb) rb.classList.remove("on");
+}
+
+function recPauseToggle(){
+  if (!rec.mr) return;
+  if (rec.paused) {
+    try { rec.mr.resume(); } catch (e) {}
+    rec.paused = false;
+    rec.t0 = Date.now();
+  } else {
+    rec.acc += Date.now() - rec.t0;
+    try { rec.mr.pause(); } catch (e) {}
+    rec.paused = true;
+  }
+  recTick();
+}
+
+document.addEventListener("DOMContentLoaded", function(){
+  var rb = recEl("recBtn");
+  if (rb) rb.addEventListener("click", function(){
+    if (rec.stream) { recFinish(); } else { recStart(); }
+  });
+  var rc = recEl("recCancel");
+  if (rc) rc.addEventListener("click", recCancel);
+  var rp = recEl("recPause");
+  if (rp) rp.addEventListener("click", recPauseToggle);
+  var rs = recEl("recSend");
+  if (rs) rs.addEventListener("click", async function(){
+    var text = await recFinish();
+    var ci = document.getElementById("chatInput");
+    if (ci && text) { ci.value = (ci.value ? ci.value + " " : "") + text; ci.focus(); }
+  });
+  window.addEventListener("resize", function(){ if (rec.stream) recDraw(); });
+});
+
 </script>
 </body>
 </html>

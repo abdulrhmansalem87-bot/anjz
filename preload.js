@@ -94,6 +94,34 @@ contextBridge.exposeInMainWorld("anjzBrowser", {
   extAdd: wsId => ipcRenderer.invoke("ext:add", wsId),
   extRemove: (wsId, key) => ipcRenderer.invoke("ext:remove", wsId, key),
 
+  /* بنك الإجابات */
+  bankGet: wsId => ipcRenderer.invoke("bank:get", wsId),
+  bankSave: payload => ipcRenderer.invoke("bank:save", payload),
+  bankAdd: payload => ipcRenderer.invoke("bank:add", payload),
+  bankAnswer: payload => ipcRenderer.invoke("bank:answer", payload),
+  bankDrop: payload => ipcRenderer.invoke("bank:drop", payload),
+
+  /* طلبات الميزات */
+  featureAdd: text => ipcRenderer.invoke("feature:add", text),
+
+  /* الخزنة */
+  vaultList: q => ipcRenderer.invoke("vault:list", q),
+  vaultAdd: payload => ipcRenderer.invoke("vault:add", payload),
+  vaultUpdate: payload => ipcRenderer.invoke("vault:update", payload),
+  vaultDelete: id => ipcRenderer.invoke("vault:delete", id),
+  vaultReveal: id => ipcRenderer.invoke("vault:reveal", id),
+  vaultCopy: id => ipcRenderer.invoke("vault:copy", id),
+  vaultGen: opts => ipcRenderer.invoke("vault:gen", opts),
+  vaultExport: () => ipcRenderer.invoke("vault:export"),
+  vaultImport: csv => ipcRenderer.invoke("vault:import", csv),
+
+  /* شارك أنجاز */
+  inviteGet: () => ipcRenderer.invoke("invite:get"),
+
+  /* الأوامر (هيكل) */
+  cmdList: () => ipcRenderer.invoke("cmd:list"),
+  cmdRun: payload => ipcRenderer.invoke("cmd:run", payload),
+
 
   /* أحداث من العملية الرئيسية */
   onTabsUpdated: callback => {
