@@ -480,9 +480,36 @@ main::-webkit-scrollbar-thumb:hover{background:var(--muted);background-clip:padd
 .tg-title{flex:1;font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tg-x{border:0;background:transparent;color:var(--muted);font-size:15px;cursor:pointer;padding:0 4px}
 .tg-x:hover{color:#f2545b}
+/* شاشة الافتتاح: بتختفي لوحدها بالـCSS — مفيش اعتماد على جافاسكريبت */
+#splash{position:fixed;inset:0;z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);pointer-events:none;animation:spOut .45s ease 1.15s forwards}
+#splash .sp-logo{font-size:34px;font-weight:800;letter-spacing:6px;color:var(--text)}
+#splash .sp-ar{font-size:15px;font-weight:600;color:var(--accent);letter-spacing:2px;margin-top:-4px}
+#splash .sp-sub{font-size:12px;color:var(--muted)}
+@keyframes spOut{to{opacity:0;visibility:hidden}}
+
+/* كارت أول تشغيل: ثلاث خطوات، كل واحدة ليها تخطي */
+#onb{position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;direction:rtl}
+#onb[hidden]{display:none}
+.onb-card{width:min(430px,92vw);background:var(--panel,#171e29);border:1px solid var(--line);border-radius:16px;padding:20px 20px 16px;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+.onb-dots{display:flex;gap:6px;justify-content:center;margin-bottom:14px}
+.onb-dot{width:22px;height:4px;border-radius:2px;background:var(--line)}
+.onb-dot.on{background:var(--accent)}
+.onb-t{font-size:16px;font-weight:700;margin-bottom:6px}
+.onb-s{font-size:12px;color:var(--muted);line-height:1.8;margin-bottom:14px}
+.onb-opt{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.onb-opt button{flex:1 1 44%;min-width:120px;padding:11px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text);font-family:inherit;font-size:13px;cursor:pointer}
+.onb-opt button:hover{border-color:var(--accent);color:var(--accent)}
+.onb-opt button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-weight:700}
+.onb-age{width:100%;height:38px;padding:0 10px;background:var(--input);border:1px solid var(--line);border-radius:10px;color:var(--text);font-family:inherit;font-size:13px;outline:none;direction:ltr;text-align:center}
+.onb-foot{display:flex;gap:8px;align-items:center;margin-top:14px}
+.onb-skip{border:0;background:transparent;color:var(--muted);font-family:inherit;font-size:12px;cursor:pointer;padding:8px 4px}
+.onb-next{flex:1;background:var(--accent);color:#04211c;border:0;border-radius:10px;padding:10px;font-weight:700;font-family:inherit;font-size:13px;cursor:pointer}
+.onb-note{font-size:11px;color:var(--muted);opacity:.75;margin-top:8px;line-height:1.7}
+
 </style>
 </head>
 <body>
+<div id="splash"><div class="sp-logo">ANJZ</div><div class="sp-ar">إنجاز</div><div class="sp-sub">مساحة عمل واحدة</div></div>
 <header>
   <div class="logo">ANJZ</div><span class="brand-sub">من تطوير السالم · في السوق من ٢٠١٨</span>
   <div id="wsBox" class="no-drag">
@@ -531,6 +558,8 @@ main::-webkit-scrollbar-thumb:hover{background:var(--muted);background-clip:padd
           <div class="m-pane" data-mpane="about" hidden>
             <button id="shareBtn" type="button"><span data-i18n="m.share">شارك ANJZ</span><span class="m-val">كود</span></button>
             <button id="featureBtn" type="button"><span data-i18n="m.feature">اطلب ميزة</span><span class="m-val">جديد</span></button>
+            <button id="onbBtn" type="button"><span data-i18n="m.basics">الأساسيات</span><span class="m-val">↺</span></button>
+            <button id="cmdHelpBtn" type="button"><span data-i18n="m.cmds">الأوامر</span><span class="m-val">؟</span></button>
             <button id="aboutBtn" type="button"><span data-i18n="m.about">عن ANJZ</span><span class="m-val" id="verVal">—</span></button>
           </div>
         </div>
@@ -738,7 +767,7 @@ main::-webkit-scrollbar-thumb:hover{background:var(--muted);background-clip:padd
         <button id="extAdd" type="button" style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer">ضيف إضافة من فولدر</button>
         <button id="extReload" type="button" style="padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer">تحديث</button>
       </div>
-      <div id="extOut" class="ext-empty">لسه مفيش إضافات.</div>
+      <div id="extOut" class="ext-empty">لسه مفيش إضافات. اضغط «ضيف إضافة من فولدر» واختار فولدر فيه manifest.json.</div>
       <div id="extList"></div>
     </div>
   </div>
@@ -954,6 +983,32 @@ main::-webkit-scrollbar-thumb:hover{background:var(--muted);background-clip:padd
   </div>
 </div>
 
+<div id="onb" hidden>
+  <div class="onb-card" role="dialog" aria-modal="true" aria-labelledby="onbT">
+    <div class="onb-dots" id="onbDots"></div>
+    <div class="onb-t" id="onbT"></div>
+    <div class="onb-s" id="onbS"></div>
+    <div id="onbBody"></div>
+    <div class="onb-foot">
+      <button id="onbSkip" class="onb-skip" type="button">تخطي</button>
+      <button id="onbNext" class="onb-next" type="button">التالي</button>
+    </div>
+  </div>
+</div>
+
+<div id="cmdHelpBox" class="modal-back" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cmdHelpTitle">
+    <div class="modal-head">
+      <b id="cmdHelpTitle" data-i18n="cmds.title">الأوامر اللي ANJZ بيفهمها</b>
+      <button id="cmdHelpClose" class="icon-btn" type="button" title="إغلاق" data-i18n-title="as.close">×</button>
+    </div>
+    <div class="modal-body">
+      <div data-i18n="cmds.lead" style="font-size:12px;color:var(--muted);margin-bottom:8px">دي أوامر شغالة دلوقتي فعلًا.</div>
+      <div id="cmdHelpList"></div>
+    </div>
+  </div>
+</div>
+
 <div id="aboutBox" class="modal-back" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
     <div class="modal-head">
@@ -962,10 +1017,16 @@ main::-webkit-scrollbar-thumb:hover{background:var(--muted);background-clip:padd
     </div>
     <div class="modal-body">
       <div class="about-brand" data-i18n="about.brand">ANJZ — من تطوير السالم · في السوق من ٢٠١٨ · تأسست كشركة ٢٠٢٣</div>
-      <div class="modal-ver"><span id="aboutVer">0.1.0</span><span data-i18n="about.date">١٩ ديسمبر ٢٠٢٦</span></div>
+      <div class="modal-ver"><span id="aboutVer">—</span><span id="aboutDate">١٩ ديسمبر ٢٠٢٦</span></div>
       <div style="margin:6px 0 10px;padding:7px 10px;border:1px solid var(--accent);border-radius:8px;font-size:12px;color:var(--accent)">
-        الإصدار الحالي: <b id="aboutBuild">build 79</b> · ١٩ ديسمبر ٢٠٢٦
+        <span data-i18n="about.k.build">رقم البناء</span>: <b id="aboutBuild">—</b>
       </div>
+      <div id="aboutDiag" style="margin:0 0 10px;font-size:12px"></div>
+      <div style="display:flex;gap:8px;margin:0 0 8px">
+        <button id="aboutCheck" type="button" style="flex:1;background:var(--accent);color:#04211c;border:0;border-radius:8px;padding:8px;font-weight:700;cursor:pointer" data-i18n="about.check">افحص التحديث</button>
+        <button id="aboutDiagSend" type="button" style="border:1px solid var(--line);background:transparent;border-radius:8px;padding:8px 12px;color:var(--text-soft);cursor:pointer" data-i18n="about.diag">تشخيص</button>
+      </div>
+      <div id="aboutCheckMsg" style="margin:0 0 12px;font-size:12px;color:var(--text-soft);min-height:16px"></div>
       <div class="about-owner">
         <div class="ao-name" data-i18n="about.owner">المالك والمطور: عبدالرحمن سالم — السالم (Al Salem)</div>
         <div class="ao-row"><span class="ao-lbl" data-i18n="about.contact">للتواصل:</span><b class="ao-phone" id="ownerPhone" dir="ltr"></b><button id="ownerWa" class="ao-btn" type="button" data-i18n="about.wa">واتساب</button></div>
@@ -1900,7 +1961,7 @@ function paintStatus(){
   if(sentBox){
     sentBox.innerHTML="";
     if(!sent.length){
-      const e=document.createElement("div"); e.className="tk-meta"; e.textContent="مفيش ردود اتبعتت لسه."; sentBox.appendChild(e);
+      const e=document.createElement("div"); e.className="tk-meta"; e.textContent="مفيش ردود اتبعتت لسه. شغّل مهمة من فوق، وأول رد بيتبعت هيتسجل هنا."; sentBox.appendChild(e);
     } else {
       sent.slice(0,20).forEach(r=>{
         const row=document.createElement("div"); row.className="tk-meta";
@@ -2531,7 +2592,7 @@ function renderInbox(r){
     return;
   }
   if(!r.chats||!r.chats.length){
-    inboxHead.textContent="مفيش محادثات عليها رسايل غير مقروءة. ("+(r.scanned||0)+" محادثة ظاهرة)";
+    inboxHead.textContent="مفيش محادثات عليها رسايل غير مقروءة. ("+(r.scanned||0)+" محادثة ظاهرة)\nافتح واتساب ويب من الخزنة وسيبها تحمّل، وبعدها اضغط تحديث.";
     return;
   }
   const L=r.leads||{};
@@ -2719,7 +2780,7 @@ function renderCapsule(tabs){
   if(!capTabs.length){
     const e=document.createElement("div");
     e.className="cap-row";
-    e.innerHTML="<span>مفيش تبويبات في المساحة دي</span><span>—</span>";
+    e.innerHTML="<span>مفيش تبويبات في المساحة دي — افتح صفحة من الشريط فوق</span><span>—</span>";
     capBody.appendChild(e);
   }
 }
@@ -2796,9 +2857,40 @@ const I18N={
     "cap.tabs":"تبويب","cap.blocked":"أوقف","ad.blocked":"إعلان متمنع","cap.newtab":"تبويب جديد",
     "m.aboutbody":"ANJZ — مساحة عمل ذكية.\nالنسخة: ",
     "about.brand":"ANJZ — من تطوير السالم · في السوق من ٢٠١٨ · تأسست كشركة ٢٠٢٣","about.owner":"المالك والمطور: عبدالرحمن سالم — السالم (Al Salem)","about.contact":"للتواصل:","about.wa":"واتساب","about.mail":"الإيميل:","about.cash":"ساهم في تطوير ANJZ","about.cashv":"فودافون كاش على نفس الرقم","about.invest":"للشراكات والاستثمار:","about.investv":"نفس الرقم",
-    "sec.work":"الشغل","m.tg":"تحكم الموبايل","tg.title":"تحكم الموبايل","tg.lead":"اربط البرنامج ببوت تليجرام، وتبقى تتحكم فيه من موبايلك وانت في أي مكان.","tg.s1":"افتح BotFather على تليجرام، وابعت أمر newbot، واختار اسم للبوت.","tg.s2":"انسخ التوكن اللي هيبعتلك.","tg.s3":"الصقه تحت واضغط ربط، وبعدها ابعت للبوت أي رسالة.","tg.link":"ربط","tg.none":"مش مربوط","tg.wait":"مستني أول رسالة","tg.linked":"مربوط","tg.ok":"تم الربط","tg.bad":"مش اشتغل: ","tg.needtoken":"الصق التوكن الأول.","tg.pair":"كود الربط:","tg.pair2":"ابعت الكود ده للبوت في أول رسالة، وبعدها بيتقفل على حسابك.","m.tasks":"المهام","tasks.title":"المهام","tasks.scan":"افحص الصفحة المفتوحة","tasks.list":"المهام","tasks.new":"مهمة جديدة","tasks.k.reply":"رد على واتساب","tasks.k.watch":"مراقبة واتساب","tasks.name":"اسم المهمة","tasks.reply":"الرد اللي يتبعت لأي رسالة جديدة","tasks.allow":"المحادثات المسموح لها — أسماء أو أرقام بينهم فاصلة","tasks.max":"أقصى عدد ردود في الدورة","tasks.on":"تشغيل فوري","tasks.save":"حفظ المهمة","tasks.log":"آخر التنفيذ","tasks.empty":"مفيش مهام. اعمل واحدة تحت.","tasks.run":"تشغيل","tasks.del":"حذف","sec.browser":"المتصفح","sec.ai":"الذكاء","m.aikey":"مفتاح المساعد","as.send":"إرسال","as.nokey":"محتاج مفتاح الأول — اضغط «مفتاح المساعد» في قائمة ⋮.","as.err":"حصل خطأ:","key.title":"مفتاح المساعد","key.lead":"المساعد محتاج مفتاح مجاني من جوجل عشان يشتغل. المفتاح بيتحفظ على جهازك بس، ومش بيتبعت لأي حد.","key.how":"إزاي تجيب المفتاح؟","key.save":"حفظ","key.clear":"مسح","key.saved":"تم الحفظ.","key.none":"مش مضبوط","key.empty":"الصق المفتاح الأول.","key.cleared":"تم المسح.","about.title":"عن ANJZ","about.date":"١٩ ديسمبر ٢٠٢٦","about.lead":"مساحة عمل ذكية: متصفح + إدارة أعمال + مساعد، في برنامج واحد على جهازك.","about.new":"إيه الجديد في النسخة دي","about.n1":"قائمة ⋮ واحدة فيها كل الإعدادات بدل زحمة في الشريط.","about.n2":"اللغة: عربي وإنجليزي، بضغطة واحدة.","about.n3":"مساحات عمل منفصلة، لكل واحدة لون وتبويباتها وإذنها.","about.n4":"مانع إعلانات، وضع ليلي ونهاري، محفوظات، وتكبير محفوظ.","about.n5":"زر «افتح في كروم» لو محتاج بروفايلاتك.","about.next":"الجاي","about.x1":"المساعد بعقل حقيقي: يقرأ الصفحة ويجاوب ويحفظ سياق كل مساحة.",
+    "sec.work":"الشغل","m.tg":"تحكم الموبايل","tg.title":"تحكم الموبايل","tg.lead":"اربط البرنامج ببوت تليجرام، وتبقى تتحكم فيه من موبايلك وانت في أي مكان.","tg.s1":"افتح BotFather على تليجرام، وابعت أمر newbot، واختار اسم للبوت.","tg.s2":"انسخ التوكن اللي هيبعتلك.","tg.s3":"الصقه تحت واضغط ربط، وبعدها ابعت للبوت أي رسالة.","tg.link":"ربط","tg.none":"مش مربوط","tg.wait":"مستني أول رسالة","tg.linked":"مربوط","tg.ok":"تم الربط","tg.bad":"مش اشتغل: ","tg.needtoken":"الصق التوكن الأول.","tg.pair":"كود الربط:","tg.pair2":"ابعت الكود ده للبوت في أول رسالة، وبعدها بيتقفل على حسابك.","m.tasks":"المهام","tasks.title":"المهام","tasks.scan":"افحص الصفحة المفتوحة","tasks.list":"المهام","tasks.new":"مهمة جديدة","tasks.k.reply":"رد على واتساب","tasks.k.watch":"مراقبة واتساب","tasks.name":"اسم المهمة","tasks.reply":"الرد اللي يتبعت لأي رسالة جديدة","tasks.allow":"المحادثات المسموح لها — أسماء أو أرقام بينهم فاصلة","tasks.max":"أقصى عدد ردود في الدورة","tasks.on":"تشغيل فوري","tasks.save":"حفظ المهمة","tasks.log":"آخر التنفيذ","tasks.empty":"مفيش مهام. اعمل واحدة تحت.","tasks.run":"تشغيل","tasks.del":"حذف","sec.browser":"المتصفح","sec.ai":"الذكاء","m.aikey":"مفتاح المساعد","as.send":"إرسال","as.nokey":"محتاج مفتاح الأول — اضغط «مفتاح المساعد» في قائمة ⋮.","as.err":"حصل خطأ:","key.title":"مفتاح المساعد","key.lead":"المساعد محتاج مفتاح مجاني من جوجل عشان يشتغل. المفتاح بيتحفظ على جهازك بس، ومش بيتبعت لأي حد.","key.how":"إزاي تجيب المفتاح؟","key.save":"حفظ","key.clear":"مسح","key.saved":"تم الحفظ.","key.none":"مش مضبوط","key.empty":"الصق المفتاح الأول.","key.cleared":"تم المسح.","about.title":"عن ANJZ","about.date":"١٩ ديسمبر ٢٠٢٦","about.lead":"مساحة عمل ذكية: متصفح + إدارة أعمال + مساعد، في برنامج واحد على جهازك.","about.new":"إيه الجديد في النسخة دي","about.n1":"قائمة ⋮ واحدة فيها كل الإعدادات بدل زحمة في الشريط.","about.n2":"اللغة: عربي وإنجليزي، بضغطة واحدة.","about.n3":"مساحات عمل منفصلة، لكل واحدة لون وتبويباتها وإذنها.","about.n4":"مانع إعلانات، وضع ليلي ونهاري، محفوظات، وتكبير محفوظ.","about.n5":"زر «افتح في المتصفح» لو محتاج بروفايلاتك.","about.next":"الجاي","about.x1":"المساعد بعقل حقيقي: يقرأ الصفحة ويجاوب ويحفظ سياق كل مساحة.",
     "m.userprefix":"",
-    "ws.mode":"وضع المساحة","ws.color":"لون المساحة","ws.access":"إذن الوكيل في المساحة","ws.read":"قراءة بس","ws.full":"قراءة وتنفيذ"
+    "ws.mode":"وضع المساحة","ws.color":"لون المساحة","ws.access":"إذن الوكيل في المساحة","ws.read":"قراءة بس","ws.full":"قراءة وتنفيذ",
+    "m.cmds":"الأوامر",
+    "m.basics":"الأساسيات",
+    "cmds.title":"الأوامر اللي ANJZ بيفهمها",
+    "cmds.lead":"دي أوامر شغالة دلوقتي فعلًا. اكتبها زي ما هي، أو قولها بكلامك.",
+    "cmds.foot":"Ctrl+H السجل · Ctrl+Shift+E افتح في المتصفح · ⋮ ← تحكم الموبايل · المايك جنب الخانة",
+    "about.k.build":"رقم البناء",
+    "about.k.rev":"التصليح",
+    "about.k.where":"البرنامج شغّال من",
+    "about.k.data":"مجلد بياناتك",
+    "about.k.ui":"ملف الواجهة",
+    "about.k.check":"آخر فحص تحديث",
+    "about.k.write":"الكتابة في مجلد البرنامج",
+    "about.k.apply":"آخر محاولة تحديث",
+    "about.check":"افحص التحديث",
+    "about.diag":"تشخيص",
+    "about.diag.lead":"الأرقام دي من البرنامج نفسه — مش مكتوبة بيدي.",
+    "about.diag.sent":"اتبعت. بص على تليجرام.",
+    "about.diag.nobot":"مفيش بوت تليجرام مربوط — اربطه من ⋮ ← تحكم الموبايل.",
+    "about.diag.fail":"مقدرتش أجيب التشخيص.",
+    "about.checking":"بيفحص...",
+    "about.check.fail":"الفحص فشل.",
+    "about.write.ok":"شغالة",
+    "about.write.no":"مقفولة",
+    "about.never":"لسه مفيش فحص",
+    "about.missing":"مش موجود",
+    "about.upToDate":"أنت على الأحدث",
+    "first.updated":"اتحدّث لآخر نسخة",
+    "first.updated.tail":" — كل حاجة تمام.",
+    "about.say.newer":"فيه نسخة أحدث على المصدر: build ",
+    "about.say.same":"نسختك هي الأحدث (build ",
+    "about.say.same.tail":"). مفيش حاجة تنزّل."
   },
   en:{
     "brand.sub":"Developed by Al Salem","more":"Menu",
@@ -2828,9 +2920,40 @@ const I18N={
     "cap.tabs":"tabs","cap.blocked":"blocked","ad.blocked":"ads blocked","cap.newtab":"New tab",
     "m.aboutbody":"ANJZ — intelligent business workspace.\nVersion: ",
     "about.brand":"ANJZ — developed by Al Salem · in business since 2018 · incorporated as a company in 2023","about.owner":"Owner and developer: Abdulrhman Salem — Al Salem","about.contact":"Contact:","about.wa":"WhatsApp","about.mail":"Email:","about.cash":"Support ANJZ development","about.cashv":"Vodafone Cash on the same number","about.invest":"Partnerships and investment:","about.investv":"Same number",
-    "sec.work":"Work","m.tg":"Phone control","tg.title":"Phone control","tg.lead":"Connect the app to a Telegram bot so you can control it from your phone anywhere.","tg.s1":"Open BotFather on Telegram, send newbot, and pick a name.","tg.s2":"Copy the token it sends you.","tg.s3":"Paste it below and press Link, then send the bot any message.","tg.link":"Link","tg.none":"not linked","tg.wait":"waiting for first message","tg.linked":"linked","tg.ok":"Linked","tg.bad":"Failed: ","tg.needtoken":"Paste the token first.","tg.pair":"Pairing code:","tg.pair2":"send this code to the bot in your first message; it then locks to your account.","m.tasks":"Tasks","tasks.title":"Tasks","tasks.scan":"Scan the open page","tasks.list":"Tasks","tasks.new":"New task","tasks.k.reply":"Reply on WhatsApp","tasks.k.watch":"Watch WhatsApp","tasks.name":"Task name","tasks.reply":"The reply sent to every new message","tasks.allow":"Allowed conversations — names or numbers, comma separated","tasks.max":"Max replies per run","tasks.on":"Start now","tasks.save":"Save task","tasks.log":"Recent runs","tasks.empty":"No tasks yet. Create one below.","tasks.run":"Run","tasks.del":"Delete","sec.browser":"Browser","sec.ai":"Intelligence","m.aikey":"Assistant key","as.send":"Send","as.nokey":"A key is needed first — open Assistant key from the ⋮ menu.","as.err":"Error:","key.title":"Assistant key","key.lead":"The assistant needs a free Google key to work. The key is stored on your machine only and is never sent to anyone.","key.how":"How to get the key?","key.save":"Save","key.clear":"Clear","key.saved":"Saved.","key.none":"not set","key.empty":"Paste the key first.","key.cleared":"Cleared.","about.title":"About ANJZ","about.date":"19 December 2026","about.lead":"One workspace: browser, business management and an assistant, in a single app on your machine.","about.new":"What is new in this release","about.n1":"A single ⋮ menu holds all settings instead of a crowded toolbar.","about.n2":"Language: Arabic and English, one click.","about.n3":"Separate workspaces, each with its own colour, tabs and permission.","about.n4":"Ad blocker, dark and light theme, bookmarks, saved zoom.","about.n5":"Open in Chrome when you need your own profiles.","about.next":"Next","about.x1":"A real assistant: reads the page, answers, and keeps each workspace context.",
+    "sec.work":"Work","m.tg":"Phone control","tg.title":"Phone control","tg.lead":"Connect the app to a Telegram bot so you can control it from your phone anywhere.","tg.s1":"Open BotFather on Telegram, send newbot, and pick a name.","tg.s2":"Copy the token it sends you.","tg.s3":"Paste it below and press Link, then send the bot any message.","tg.link":"Link","tg.none":"not linked","tg.wait":"waiting for first message","tg.linked":"linked","tg.ok":"Linked","tg.bad":"Failed: ","tg.needtoken":"Paste the token first.","tg.pair":"Pairing code:","tg.pair2":"send this code to the bot in your first message; it then locks to your account.","m.tasks":"Tasks","tasks.title":"Tasks","tasks.scan":"Scan the open page","tasks.list":"Tasks","tasks.new":"New task","tasks.k.reply":"Reply on WhatsApp","tasks.k.watch":"Watch WhatsApp","tasks.name":"Task name","tasks.reply":"The reply sent to every new message","tasks.allow":"Allowed conversations — names or numbers, comma separated","tasks.max":"Max replies per run","tasks.on":"Start now","tasks.save":"Save task","tasks.log":"Recent runs","tasks.empty":"No tasks yet. Create one below.","tasks.run":"Run","tasks.del":"Delete","sec.browser":"Browser","sec.ai":"Intelligence","m.aikey":"Assistant key","as.send":"Send","as.nokey":"A key is needed first — open Assistant key from the ⋮ menu.","as.err":"Error:","key.title":"Assistant key","key.lead":"The assistant needs a free Google key to work. The key is stored on your machine only and is never sent to anyone.","key.how":"How to get the key?","key.save":"Save","key.clear":"Clear","key.saved":"Saved.","key.none":"not set","key.empty":"Paste the key first.","key.cleared":"Cleared.","about.title":"About ANJZ","about.date":"19 December 2026","about.lead":"One workspace: browser, business management and an assistant, in a single app on your machine.","about.new":"What is new in this release","about.n1":"A single ⋮ menu holds all settings instead of a crowded toolbar.","about.n2":"Language: Arabic and English, one click.","about.n3":"Separate workspaces, each with its own colour, tabs and permission.","about.n4":"Ad blocker, dark and light theme, bookmarks, saved zoom.","about.n5":"Open in browser when you need your own profiles.","about.next":"Next","about.x1":"A real assistant: reads the page, answers, and keeps each workspace context.",
     "m.userprefix":"",
-    "ws.mode":"Workspace mode","ws.color":"Workspace colour","ws.access":"Agent permission","ws.read":"Read only","ws.full":"Read & act"
+    "ws.mode":"Workspace mode","ws.color":"Workspace colour","ws.access":"Agent permission","ws.read":"Read only","ws.full":"Read & act",
+    "m.cmds":"Commands",
+    "m.basics":"Basics",
+    "cmds.title":"Commands ANJZ understands",
+    "cmds.lead":"These work right now. Type them as they are, or say it your own way.",
+    "cmds.foot":"Ctrl+H history · Ctrl+Shift+E open in browser · ⋮ then Phone control · mic next to the box",
+    "about.k.build":"Build",
+    "about.k.rev":"Revision",
+    "about.k.where":"Running from",
+    "about.k.data":"Your data folder",
+    "about.k.ui":"Interface file",
+    "about.k.check":"Last update check",
+    "about.k.write":"Write access to the app folder",
+    "about.k.apply":"Last update attempt",
+    "about.check":"Check for update",
+    "about.diag":"Diagnostics",
+    "about.diag.lead":"These numbers come from the app itself, not typed by hand.",
+    "about.diag.sent":"Sent. Check Telegram.",
+    "about.diag.nobot":"No Telegram bot linked — link one from ⋮ then Phone control.",
+    "about.diag.fail":"Could not read diagnostics.",
+    "about.checking":"Checking...",
+    "about.check.fail":"The check failed.",
+    "about.write.ok":"allowed",
+    "about.write.no":"blocked",
+    "about.never":"no check yet",
+    "about.missing":"missing",
+    "about.upToDate":"you are on the newest",
+    "first.updated":"Updated to the latest version",
+    "first.updated.tail":" — all set.",
+    "about.say.newer":"A newer version is on the source: build ",
+    "about.say.same":"You are on the newest (build ",
+    "about.say.same.tail":"). Nothing to download."
   }
 };
 let LANG=(localStorage.getItem("anjz.lang")==="en")?"en":"ar";
@@ -2852,6 +2975,7 @@ function applyLang(){
   if(typeof paintTheme==="function") paintTheme(currentTheme);
   if(typeof renderWorkspaces==="function" && wsItems && wsItems.length) renderWorkspaces(wsItems,wsActive);
   if(typeof renderCapsule==="function") renderCapsule();
+  if(typeof paintMode==="function") paintMode();
   if(typeof paintKeyState==="function") paintKeyState();
   try{ localStorage.setItem("anjz.lang",LANG); }catch{}
 }
@@ -3439,16 +3563,323 @@ function wireOwnerCard(){
 wireOwnerCard();
 const aboutBox=document.getElementById("aboutBox");
 document.getElementById("aboutBtn").addEventListener("click",()=>{
-  const v=(document.getElementById("verVal")||{}).textContent||"";
-  const av=document.getElementById("aboutVer");
-  if(av && v && v!=="—") av.textContent=v;
   aboutBox.hidden=false;
-  try{ window.anjzBrowser.srcGet().then(function(r){ if(r&&r.build){ var el=document.getElementById("aboutBuild"); if(el) el.textContent="build "+r.build; } }); }catch(e){}
+  try{ renderAboutDiag(); }catch(e){}
   closeMore();
 });
 document.getElementById("aboutClose").addEventListener("click",()=>{ aboutBox.hidden=true; });
 aboutBox.addEventListener("click",e=>{ if(e.target===aboutBox) aboutBox.hidden=true; });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") aboutBox.hidden=true; });
+
+/* ===== بناء ٨٠: تشخيص حقيقي + فحص تحديث بكلام مفهوم + اكتشاف الأوامر ===== */
+function dgDate(ms){
+  if(!ms) return t("about.never");
+  try{
+    var d=new Date(ms);
+    return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);
+  }catch(e){ return "—"; }
+}
+function dgSize(n){
+  if(!n) return "—";
+  return n>=1048576 ? ((n/1048576).toFixed(1)+" MB") : (Math.round(n/1024)+" KB");
+}
+function dgRow(label,value,bad){
+  var d=document.createElement("div");
+  d.style.cssText="display:flex;gap:10px;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px";
+  var a=document.createElement("span"); a.textContent=label; a.style.cssText="opacity:.6;flex:0 0 auto";
+  var b=document.createElement("b"); b.textContent=String(value); b.style.cssText="font-weight:500;text-align:end;word-break:break-all;direction:ltr;color:"+(bad?"#f87171":"inherit");
+  d.appendChild(a); d.appendChild(b); return d;
+}
+async function renderAboutDiag(){
+  var box=document.getElementById("aboutDiag"); if(!box) return;
+  box.innerHTML="";
+  var d=null;
+  try{ d=await window.anjzBrowser.diagInfo(); }catch(e){ d=null; }
+  if(!d){ box.appendChild(dgRow(t("about.diag"), t("about.diag.fail"), true)); return; }
+  var stamp="build "+d.build+" · rev "+d.localRev;
+  var av=document.getElementById("aboutVer"); if(av) av.textContent=stamp;
+  var ab=document.getElementById("aboutBuild"); if(ab) ab.textContent=stamp;
+  var ad=document.getElementById("aboutDate"); if(ad) ad.textContent=dgDate(d.now).split(" ")[0];
+  box.appendChild(dgRow(t("about.k.rev"), "rev "+d.localRev));
+  box.appendChild(dgRow(t("about.k.where"), d.dirname));
+  box.appendChild(dgRow(t("about.k.data"), d.userData));
+  box.appendChild(dgRow(t("about.k.ui"), (d.ui&&d.ui.exists) ? (dgSize(d.ui.size)+" · "+dgDate(d.ui.at)) : t("about.missing"), !(d.ui&&d.ui.exists)));
+  var lc=d.lastCheck;
+  var lcTxt=t("about.never"), lcBad=false;
+  if(lc){
+    if(lc.state==="error"){ lcTxt=dgDate(lc.at)+" · "+(lc.say||""); lcBad=true; }
+    else if(lc.state==="newer") lcTxt=dgDate(lc.at)+" · build "+lc.remote+" rev "+lc.rev;
+    else lcTxt=dgDate(lc.at)+" · "+t("about.upToDate");
+  }
+  box.appendChild(dgRow(t("about.k.check"), lcTxt, lcBad));
+  var wr=d.writeApp||{ok:false,err:"?"};
+  box.appendChild(dgRow(t("about.k.write"), wr.ok?t("about.write.ok"):(t("about.write.no")+" · "+(wr.err||"?")), !wr.ok));
+  if(d.applyErr) box.appendChild(dgRow(t("about.k.apply"), d.applyErr, true));
+  var note=document.createElement("div");
+  note.style.cssText="font-size:11px;opacity:.55;margin-top:6px";
+  note.textContent=t("about.diag.lead");
+  box.appendChild(note);
+}
+var aboutCheckBtn=document.getElementById("aboutCheck");
+if(aboutCheckBtn) aboutCheckBtn.addEventListener("click", async function(){
+  var m=document.getElementById("aboutCheckMsg");
+  if(m) m.textContent=t("about.checking");
+  var r=null;
+  try{ r=await window.anjzBrowser.srcCheck(); }catch(e){ r=null; }
+  if(m) m.textContent = (r&&r.say) ? r.say : t("about.check.fail");
+  try{ renderAboutDiag(); }catch(e){}
+});
+var aboutDiagBtn=document.getElementById("aboutDiagSend");
+if(aboutDiagBtn) aboutDiagBtn.addEventListener("click", async function(){
+  var m=document.getElementById("aboutCheckMsg");
+  if(m) m.textContent=t("about.checking");
+  var r=null;
+  try{ r=await window.anjzBrowser.diagSend(); }catch(e){ r=null; }
+  if(m) m.textContent = !r ? t("about.diag.fail") : (r.ok ? t("about.diag.sent") : (r.reason==="nobot" ? t("about.diag.nobot") : t("about.diag.fail")));
+});
+
+/* قائمة الأوامر — كل سطر هنا أمر شغال فعلًا في البرنامج */
+var CMD_LIST=[
+  ["افتح يوتيوب","يفتح الموقع جوه ANJZ — بالاسم أو باللينك."],
+  ["ابحث عن أسعار الشحن لمصر","بحث في جوجل ويفتح النتايج."],
+  ["لخص الصفحة دي","يقرا الصفحة المفتوحة ويرجع خمس نقاط."],
+  ["ترجم الصفحة دي","ترجمة الصفحة المفتوحة للعربي."],
+  ["اقرا الرسايل","يقرا المحادثات اللي عليها رسايل ويقول كل واحد عايز إيه."],
+  ["اعمل مهمة رد على واتساب","مهمة ترد على العملاء لوحدها — من ⋮ ← المهام."],
+  ["الصق صورة أو ملف في الخانة","زر «ملف» جنب الخانة، أو الصق صورة على طول."],
+  ["اتكلم بدل ما تكتب","زر المايك جنب الخانة."]
+];
+var CMD_LIST_EN=[
+  ["افتح يوتيوب — open youtube","Opens the site inside ANJZ, by name or by link."],
+  ["ابحث عن …","Searches Google and opens the results."],
+  ["لخص الصفحة دي","Reads the open page and returns five points."],
+  ["ترجم الصفحة دي","Translates the open page to Arabic."],
+  ["اقرا الرسايل","Reads chats with unread messages and says what each one wants."],
+  ["اعمل مهمة رد على واتساب","An auto-reply task — ⋮ then Tasks."],
+  ["Paste an image or file in the box","The file button next to the box, or paste an image."],
+  ["Speak instead of typing","The mic button next to the box."]
+];
+function renderCmdHelp(){
+  var box=document.getElementById("cmdHelpList"); if(!box) return;
+  box.innerHTML="";
+  var list=(LANG==="en")?CMD_LIST_EN:CMD_LIST;
+  list.forEach(function(pair){
+    var r=document.createElement("div");
+    r.style.cssText="padding:7px 0;border-bottom:1px solid var(--line)";
+    var a=document.createElement("b"); a.textContent=pair[0]; a.style.cssText="display:block;font-weight:600;font-size:12.5px";
+    var b=document.createElement("span"); b.textContent=pair[1]; b.style.cssText="opacity:.65;font-size:11.5px";
+    r.appendChild(a); r.appendChild(b); box.appendChild(r);
+  });
+  var foot=document.createElement("div");
+  foot.style.cssText="margin-top:10px;font-size:11.5px;opacity:.6;line-height:1.9";
+  foot.textContent=t("cmds.foot");
+  box.appendChild(foot);
+}
+var onbBtn=document.getElementById("onbBtn");
+if(onbBtn) onbBtn.addEventListener("click", function(){ closeMore(); onbOpen(); });
+var cmdHelpBox=document.getElementById("cmdHelpBox");
+var cmdHelpBtn=document.getElementById("cmdHelpBtn");
+if(cmdHelpBtn) cmdHelpBtn.addEventListener("click", function(){ renderCmdHelp(); if(cmdHelpBox) cmdHelpBox.hidden=false; closeMore(); });
+var cmdHelpClose=document.getElementById("cmdHelpClose");
+if(cmdHelpClose) cmdHelpClose.addEventListener("click", function(){ if(cmdHelpBox) cmdHelpBox.hidden=true; });
+if(cmdHelpBox) cmdHelpBox.addEventListener("click", function(e){ if(e.target===cmdHelpBox) cmdHelpBox.hidden=true; });
+
+/* placeholder بيدور على أمثلة حقيقية — الاكتشاف من غير شرح */
+(function(){
+  var ar=["مثال: افتح يوتيوب","مثال: لخص الصفحة دي","مثال: ترجم الصفحة دي","مثال: ابحث عن أسعار الشحن لمصر","مثال: اقرا الرسايل","مثال: اعمل مهمة رد على واتساب"];
+  var en=["e.g. open youtube","e.g. summarize this page","e.g. translate this page","e.g. search shipping prices to Egypt","e.g. read my messages","e.g. create a WhatsApp reply task"];
+  var i=0;
+  setInterval(function(){
+    var el=document.getElementById("cmdInput");
+    if(!el) return;
+    if(document.activeElement===el) return;
+    if(String(el.value||"").trim()) return;
+    var ms=(MODE_SAMPLES[LANG]||MODE_SAMPLES.ar)[curMode()]||[];
+    var list=ms.length?ms:((LANG==="en")?en:ar);
+    el.placeholder=list[i%list.length];
+    i++;
+  }, 5000);
+})();
+
+/* ===== بناء ٨٠: أول تشغيل — ثلاث خطوات، كل واحدة قابلة للتخطي ===== */
+var ONB_STEP=0;
+var ONB_MODE="personal";
+var ONB_AGE="";
+var ONB_LANG_PICKED=false;
+
+function onbRead(){ try{ return JSON.parse(localStorage.getItem("anjz.onb")||"{}"); }catch(e){ return {}; } }
+function onbWrite(patch){
+  var st=onbRead();
+  for(var k in patch) st[k]=patch[k];
+  try{ localStorage.setItem("anjz.onb",JSON.stringify(st)); }catch(e){}
+  return st;
+}
+function curMode(){
+  var st=onbRead();
+  return st.mode || "personal";
+}
+var MODE_WORDS={
+  ar:{student:"طالب",work:"شغل",gaming:"جيمنج",personal:"عادي"},
+  en:{student:"Student",work:"Work",gaming:"Gaming",personal:"Personal"}
+};
+var MODE_ACCENT={student:"#5b9cf5",work:"#62d5c2",gaming:"#c084fc",personal:"#62d5c2"};
+var MODE_SAMPLES={
+  ar:{
+    student:["مثال: لخص المحاضرة دي","مثال: ترجم الصفحة دي","مثال: ابحث عن شرح الدرس ده","مثال: افتح يوتيوب"],
+    work:["مثال: اقرا الرسايل","مثال: اعمل مهمة رد على واتساب","مثال: افتح جوجل شيت","مثال: ابحث عن موردين"],
+    gaming:["مثال: افتح يوتيوب","مثال: ابحث عن أسعار اللعب","مثال: لخص الصفحة دي"],
+    personal:["مثال: افتح يوتيوب","مثال: لخص الصفحة دي","مثال: ترجم الصفحة دي","مثال: ابحث عن أسعار الشحن لمصر"]
+  },
+  en:{
+    student:["e.g. summarize this lecture","e.g. translate this page","e.g. search an explanation","e.g. open youtube"],
+    work:["e.g. read my messages","e.g. create a WhatsApp reply task","e.g. open Google Sheets","e.g. search suppliers"],
+    gaming:["e.g. open youtube","e.g. search game prices","e.g. summarize this page"],
+    personal:["e.g. open youtube","e.g. summarize this page","e.g. translate this page","e.g. search shipping prices"]
+  }
+};
+/* الوضع بيسيب أثر فوري: لون + عنوان + أمثلة الأوامر */
+function paintMode(){
+  try{
+    if(typeof MODE_WORDS!=="object" || !MODE_WORDS) return;
+    var m=curMode();
+    var acc=(MODE_ACCENT[m]||"#62d5c2");
+    document.documentElement.style.setProperty("--accent",acc);
+    var W=(MODE_WORDS[LANG]||MODE_WORDS.ar||{});
+    var w=W[m]||"";
+    var h=document.querySelector(".welcome h1");
+    var done=(onbRead().done===true);
+    if(h) h.textContent = done ? ((LANG==="en"?"Welcome — ":"أهلاً بك — ")+w) : (LANG==="en"?"Welcome to ANJZ":"أهلاً بك في ANJZ");
+    var mv=document.getElementById("modeVal");
+    if(mv) mv.textContent=w;
+  }catch(e){}
+}
+function onbFinish(){
+  onbWrite({done:true,mode:ONB_MODE,age:ONB_AGE});
+  var box=document.getElementById("onb");
+  if(box) box.hidden=true;
+  try{ paintMode(); }catch(e){}
+  try{
+    if(window.anjzBrowser && window.anjzBrowser.setMode && wsActive) window.anjzBrowser.setMode(wsActive, ONB_MODE);
+  }catch(e){}
+}
+function onbOpts(list,onPick){
+  var wrap=document.createElement("div");
+  wrap.className="onb-opt";
+  list.forEach(function(it){
+    var b=document.createElement("button");
+    b.type="button"; b.textContent=it.label;
+    if(it.on) b.className="on";
+    b.addEventListener("click", function(){ onPick(it); });
+    wrap.appendChild(b);
+  });
+  return wrap;
+}
+function onbRender(){
+  var body=document.getElementById("onbBody");
+  var T=document.getElementById("onbT");
+  var S=document.getElementById("onbS");
+  var dots=document.getElementById("onbDots");
+  if(!body||!T||!S) return;
+  body.innerHTML="";
+  if(dots){
+    dots.innerHTML="";
+    for(var i=0;i<3;i++){
+      var d=document.createElement("span");
+      d.className="onb-dot"+(i===ONB_STEP?" on":"");
+      dots.appendChild(d);
+    }
+  }
+  var next=document.getElementById("onbNext");
+  var skip=document.getElementById("onbSkip");
+  if(next) next.textContent=(ONB_STEP===2)?(LANG==="en"?"Done":"تم"):(LANG==="en"?"Next":"التالي");
+  if(skip) skip.textContent=(LANG==="en"?"Skip":"تخطي");
+
+  if(ONB_STEP===0){
+    T.textContent=(LANG==="en")?"Pick your language":"اختار لغتك";
+    S.textContent=(LANG==="en")?"The whole app follows it, and you can change it any time from the menu.":"البرنامج كله هيتبعها، وتقدر تغيّرها في أي وقت من القائمة.";
+    body.appendChild(onbOpts([
+      {label:"العربية",lang:"ar",on:LANG==="ar"},
+      {label:"English",lang:"en",on:LANG==="en"}
+    ], function(it){
+      LANG=it.lang;
+      try{ localStorage.setItem("anjz.lang",LANG); }catch(e){}
+      ONB_LANG_PICKED=true;
+      try{ applyLang(); }catch(e){}
+      ONB_STEP=1; onbRender();
+    }));
+  } else if(ONB_STEP===1){
+    T.textContent=(LANG==="en")?"How old are you?":"كام سنة؟";
+    S.textContent=(LANG==="en")?"Used to pick the right default mode and what shows first. Optional — skip it and nothing breaks.":"بنستخدمها عشان نختار الوضع المناسب واللي يظهر الأول. اختيارية — لو خطيتها مفيش حاجة تتعطل.";
+    var inp=document.createElement("input");
+    inp.type="number"; inp.min="6"; inp.max="99"; inp.id="onbAge";
+    inp.className="onb-age";
+    inp.value=ONB_AGE;
+    inp.placeholder=(LANG==="en")?"e.g. 21":"مثال: ٢١";
+    body.appendChild(inp);
+    var n=document.createElement("div");
+    n.className="onb-note";
+    n.textContent=(LANG==="en")?"Stays on your machine. Not sent anywhere.":"بتفضل على جهازك. مش بتتبعت لأي مكان.";
+    body.appendChild(n);
+  } else {
+    T.textContent=(LANG==="en")?"What do you use it for?":"هتستخدمه في إيه أكتر؟";
+    S.textContent=(LANG==="en")?"Sets the colour and the first examples. You can change it any time.":"بيحدد اللون وأول الأمثلة اللي تشوفها. وتقدر تغيّره في أي وقت.";
+    body.appendChild(onbOpts([
+      {label:(LANG==="en"?"Student":"طالب"),mode:"student",on:ONB_MODE==="student"},
+      {label:(LANG==="en"?"Work":"شغل"),mode:"work",on:ONB_MODE==="work"},
+      {label:(LANG==="en"?"Gaming":"جيمنج"),mode:"gaming",on:ONB_MODE==="gaming"},
+      {label:(LANG==="en"?"General":"عادي"),mode:"personal",on:ONB_MODE==="personal"}
+    ], function(it){
+      ONB_MODE=it.mode;
+      try{ document.documentElement.style.setProperty("--accent",MODE_ACCENT[ONB_MODE]||"#62d5c2"); }catch(e){}
+      onbRender();
+    }));
+    var n2=document.createElement("div");
+    n2.className="onb-note";
+    n2.textContent=(LANG==="en")?"Every step here can be skipped. Nothing is locked.":"كل خطوة هنا بتتخطى. مفيش حاجة مقفولة عليك.";
+    body.appendChild(n2);
+  }
+}
+function onbNextStep(){
+  if(ONB_STEP===0){ ONB_STEP=1; onbRender(); return; }
+  if(ONB_STEP===1){
+    var el=document.getElementById("onbAge");
+    if(el) ONB_AGE=String(el.value||"").trim();
+    ONB_STEP=2; onbRender(); return;
+  }
+  onbFinish();
+}
+function onbSkipStep(){
+  if(ONB_STEP===2){ onbFinish(); return; }
+  ONB_STEP++; onbRender();
+}
+function onbOpen(){
+  ONB_STEP=0;
+  var st=onbRead();
+  ONB_MODE=st.mode||"personal";
+  ONB_AGE=st.age?String(st.age):"";
+  var box=document.getElementById("onb");
+  if(box) box.hidden=false;
+  onbRender();
+}
+var onbNextBtn=document.getElementById("onbNext");
+if(onbNextBtn) onbNextBtn.addEventListener("click", onbNextStep);
+var onbSkipBtn=document.getElementById("onbSkip");
+if(onbSkipBtn) onbSkipBtn.addEventListener("click", onbSkipStep);
+(function(){
+  var st=onbRead();
+  if(st.done!==true){ setTimeout(function(){ try{ onbOpen(); }catch(e){} }, 1700); }
+  else { try{ paintMode(); }catch(e){} }
+})();
+
+/* سطر واحد أول تشغيل بعد أي تحديث — مرة واحدة بس */
+try{
+  if(window.anjzBrowser && window.anjzBrowser.onFirstLine){
+    window.anjzBrowser.onFirstLine(function(meta){
+      if(!meta) return;
+      topSay(t("first.updated")+t("first.updated.tail"), 14000);
+    });
+  }
+}catch(e){}
 
 async function loadSysInfo(){
   const uv=document.getElementById("userVal");
@@ -3530,7 +3961,7 @@ async function renderExts(){
   if(extCount) extCount.textContent=String(list.length);
   if(!extListEl) return;
   extListEl.innerHTML="";
-  if(!list.length){ extSay("لسه مفيش إضافات."); return; }
+  if(!list.length){ extSay("لسه مفيش إضافات. اضغط «ضيف إضافة من فولدر» واختار فولدر فيه manifest.json."); return; }
   extSay("");
   list.forEach(function(ex){
     const row=document.createElement("div");
@@ -3648,7 +4079,7 @@ function bankRender(){
     if (!extra.length) {
       var e0 = document.createElement("div");
       e0.className = "as-info";
-      e0.textContent = "مفيش.";
+      e0.textContent = "مفيش أسئلة إضافية محفوظة — اللي بتضيفه من فوق بيظهر هنا.";
       extraBox.appendChild(e0);
     }
     extra.forEach(function(x){
@@ -3667,7 +4098,7 @@ function bankRender(){
     if (!(bankState.needs || []).length) {
       var e = document.createElement("div");
       e.className = "as-info";
-      e.textContent = "مفيش أسئلة معلّقة.";
+      e.textContent = "مفيش أسئلة معلّقة. أول سؤال عميل بيتكرر هيتسجل هنا.";
       nb.appendChild(e);
     }
     (bankState.needs || []).forEach(function(n){
@@ -4129,7 +4560,7 @@ async function cmdLogLoad(){
   if (!rows.length) {
     var e = document.createElement("div");
     e.className = "as-info";
-    e.textContent = "مفيش أوامر لسه.";
+    e.textContent = "مفيش أوامر لسه. أول أمر تكتبه في الخانة بيتسجل هنا.";
     box.appendChild(e);
     return;
   }
@@ -4500,7 +4931,7 @@ async function loadTabGrid(){
   if (!list.length) {
     var e = document.createElement("div");
     e.className = "as-info";
-    e.textContent = "مفيش تبويبات مفتوحة.";
+    e.textContent = "مفيش تبويبات مفتوحة. افتح صفحة من الشريط فوق.";
     grid.appendChild(e);
     tgBusy = false;
     return;

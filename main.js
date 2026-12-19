@@ -976,6 +976,11 @@ function createWindow() {
 
   win.webContents.on("did-finish-load", () => {
     sendTabs();
+    if (srcState.firstLine) {
+      const fl = srcState.firstLine;
+      srcState.firstLine = null;
+      try { win.webContents.send("first:line", fl); } catch (e) {}
+    }
     setTimeout(() => {
       restoreTabs().catch(error => console.error("Restore error:", error.message));
     }, 60);
@@ -1648,13 +1653,15 @@ ipcMain.handle("sys:info", () => {
     host: os.hostname(),
     platform: os.platform(),
     release: os.release(),
-    appVersion: (app.getVersion ? app.getVersion() : "") || "0.1.0"
+    appVersion: String(BUILD),
+    build: BUILD,
+    localRev: LOCAL_REV
   };
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 79;
-const LOCAL_REV = 3;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
+const BUILD = 80;
+const LOCAL_REV = 1;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
 
@@ -1678,6 +1685,98 @@ function readApplied() {
   try { return JSON.parse(fs.readFileSync(appliedFile(), "utf8")); } catch (e) { return null; }
 }
 
+/* ---------- تشخيص حقيقي: كل رقم هنا من الجهاز نفسه، مفيش حاجة مكتوبة بيدي ---------- */
+function fileInfo(p) {
+  try {
+    const st = fs.statSync(p);
+    return { path: p, exists: true, size: st.size, at: st.mtimeMs };
+  } catch (e) {
+    return { path: p, exists: false, size: 0, at: 0, err: String((e && e.code) || (e && e.message) || e) };
+  }
+}
+
+/* اختبار كتابة حقيقي: بيكتب ملف ويشيله. لو مقدرش، دي أشهر مشكلة في التحديث */
+function writeProbe(dir) {
+  try {
+    const f = path.join(dir, ".anjz-write-test");
+    fs.writeFileSync(f, "ok");
+    fs.unlinkSync(f);
+    return { ok: true, dir: dir };
+  } catch (e) {
+    return { ok: false, dir: dir, err: String((e && e.code) || (e && e.message) || e) };
+  }
+}
+
+/* أي فشل بيتحول لسبب مفهوم — مش كود خطأ */
+function describeErr(e) {
+  const s = String((e && e.message) || e || "");
+  if (/ENOTFOUND|EAI_AGAIN|ENETUNREACH|ECONNREFUSED|EHOSTUNREACH/i.test(s)) return { cause: "net", say: "مفيش نت — اتأكد من الاتصال" };
+  if (/timeout|ETIMEDOUT|aborted/i.test(s)) return { cause: "timeout", say: "السيرفر مبقاش بيرد — جرّب بعد شوية" };
+  if (/HTTP 404/i.test(s)) return { cause: "404", say: "ملف التحديث مش موجود على السيرفر" };
+  if (/HTTP 40[13]|HTTP 429/i.test(s)) return { cause: "403", say: "السيرفر رافض الطلبات دلوقتي — استنى دقيقة وجرّب" };
+  if (/JSON|Unexpected token|Unexpected end/i.test(s)) return { cause: "json", say: "ملف النسخة اللي نزل مش سليم" };
+  if (/^(bad|small) |not js|truncated/i.test(s)) return { cause: "badfile", say: "الملف اللي نزل ناقص أو مش الملف الصح" };
+  if (/EACCES|EPERM|EROFS/i.test(s)) return { cause: "write", say: "مش قادر أكتب في مجلد البرنامج — شغّل ANJZ كمسؤول" };
+  return { cause: "other", say: s || "خطأ غير معروف" };
+}
+
+function diagInfo() {
+  const files = appFileMap();
+  const ui = fileInfo(files["index.html"]);
+  const mj = fileInfo(files["main.js"]);
+  const pre = fileInfo(files["preload.js"]);
+  return {
+    build: BUILD,
+    localRev: LOCAL_REV,
+    dirname: __dirname,
+    userData: app.getPath("userData"),
+    ui: ui,
+    mainjs: mj,
+    preload: pre,
+    writeApp: writeProbe(__dirname),
+    writeUi: writeProbe(path.dirname(ui.path)),
+    lastCheck: srcState.lastCheck || null,
+    applyErr: srcState.applyErr || "",
+    applied: readApplied(),
+    platform: process.platform,
+    arch: process.arch,
+    electron: process.versions.electron || "",
+    chrome: process.versions.chrome || "",
+    tg: !!String(readCfg().tgChat || "").trim(),
+    now: Date.now()
+  };
+}
+
+function diagText(d) {
+  const kb = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + "MB" : Math.round(n / 1024) + "KB");
+  const dt = t => {
+    try {
+      const x = new Date(t);
+      return x.getFullYear() + "-" + ("0" + (x.getMonth() + 1)).slice(-2) + "-" + ("0" + x.getDate()).slice(-2) +
+        " " + ("0" + x.getHours()).slice(-2) + ":" + ("0" + x.getMinutes()).slice(-2);
+    } catch (e) { return String(t); }
+  };
+  const lc = d.lastCheck;
+  let check = "لسه مفيش فحص";
+  if (lc) {
+    if (lc.state === "error") check = dt(lc.at) + " — فشل: " + (lc.say || "");
+    else if (lc.state === "newer") check = dt(lc.at) + " — فيه أحدث: build " + lc.remote + " rev " + lc.rev;
+    else check = dt(lc.at) + " — أنت على الأحدث";
+  }
+  return [
+    "تشخيص ANJZ",
+    "build " + d.build + " · rev " + d.localRev,
+    "شغّال من: " + d.dirname,
+    "بيانات المستخدم: " + d.userData,
+    "الواجهة: " + d.ui.path + " — " + (d.ui.exists ? kb(d.ui.size) + " · " + dt(d.ui.at) : "مش موجودة"),
+    "main.js: " + (d.mainjs.exists ? kb(d.mainjs.size) + " · " + dt(d.mainjs.at) : "مش موجود"),
+    "آخر فحص تحديث: " + check,
+    "الكتابة في مجلد البرنامج: " + (d.writeApp.ok ? "شغالة" : "مقفولة — " + (d.writeApp.err || "")),
+    "آخر محاولة تحديث: " + (d.applyErr || "مفيش"),
+    "النظام: " + d.platform + " " + d.arch + " · Electron " + d.electron + " · Chrome " + d.chrome
+  ].join("\n");
+}
+
 function writeApplied(version) {
   try { fs.writeFileSync(appliedFile(), JSON.stringify({ version: version, at: Date.now() })); } catch (e) {}
 }
@@ -1699,6 +1798,7 @@ function fetchText(url, timeoutMs) {
 function applyStagedUpdate() {
   const dir = updateDir();
   const ready = path.join(dir, "ready.json");
+  srcState.applyErr = "";
   if (!fs.existsSync(ready)) return null;
   let meta = null;
   try { meta = JSON.parse(fs.readFileSync(ready, "utf8")); } catch (e) { return null; }
@@ -1718,6 +1818,7 @@ function applyStagedUpdate() {
     });
     try { fs.unlinkSync(ready); } catch (e) {}
     writeApplied(meta && meta.version);
+    srcState.firstLine = { version: (meta && meta.version) || "", rev: (meta && meta.rev) || 0 };
     return (meta && meta.version) || "ok";
   } catch (e) {
     Object.keys(files).forEach(k => {
@@ -1726,6 +1827,7 @@ function applyStagedUpdate() {
         if (fs.existsSync(b)) fs.copyFileSync(b, files[k]);
       } catch (e2) {}
     });
+    srcState.applyErr = describeErr(e).say;
     return null;
   }
 }
@@ -1748,7 +1850,7 @@ function applyStagedUpdate() {
   } catch (e) {}
 })();
 
-const srcState = { remote: null, rev: null, checkedAt: null, err: null, say: "", out: "", where: "" };
+const srcState = { remote: null, rev: null, checkedAt: null, err: null, say: "", out: "", where: "", state: "", cause: "", applyErr: "", lastCheck: null, firstLine: null };
 /* قرار التحديث: رقم بناء أعلى، أو نفس رقم البناء مع rev أعلى (تصليح بدون حرق رقم) */
 function isNewer(remoteVer, remoteRev, localBuild, localRev) {
   const v = Number(remoteVer);
@@ -1761,6 +1863,8 @@ function isNewer(remoteVer, remoteRev, localBuild, localRev) {
 async function checkForUpdate() {
   srcState.checkedAt = Date.now();
   srcState.err = null;
+  srcState.cause = "";
+  srcState.state = "checking";
   try {
     const raw = await fetchText(UPDATE_BASE + "version.json?t=" + Date.now());
     const meta = JSON.parse(raw);
@@ -1768,7 +1872,7 @@ async function checkForUpdate() {
     const remoteRev = Number((meta && meta.rev) || 0);
     srcState.remote = isFinite(remote) ? remote : null;
     srcState.rev = isFinite(remoteRev) ? remoteRev : 0;
-    if (!isNewer(remote, remoteRev, BUILD, LOCAL_REV)) return;
+    if (!isNewer(remote, remoteRev, BUILD, LOCAL_REV)) { srcState.state = "same"; return; }
 
     /* كل نسخة في مجلدها — مسار جديد = الكاش مايخدمش نسخة قديمة */
     const sub = String((meta && meta.dir) || "");
@@ -1783,8 +1887,22 @@ async function checkForUpdate() {
       fs.writeFileSync(path.join(dir, name), body);
     }
     fs.writeFileSync(path.join(dir, "ready.json"), JSON.stringify({ version: remote, rev: srcState.rev, from: BUILD, fromRev: LOCAL_REV, at: Date.now() }));
+    srcState.state = "newer";
     if (win && !win.isDestroyed()) win.webContents.send("update:ready", { version: remote });
-  } catch (e) { srcState.err = String((e && e.message) || e); }
+  } catch (e) {
+    const d = describeErr(e);
+    srcState.err = d.say;
+    srcState.cause = d.cause;
+    srcState.state = "error";
+  }
+  srcState.lastCheck = {
+    at: srcState.checkedAt,
+    state: srcState.state,
+    remote: srcState.remote,
+    rev: srcState.rev,
+    cause: srcState.cause || "",
+    say: srcState.err || ""
+  };
 }
 
 /* ---------- تحكم الموبايل (تليجرام) ---------- */
@@ -4424,6 +4542,11 @@ ipcMain.handle("src:get", () => {
     lastSay: srcState.say,
     lastOut: srcState.out,
     where: srcState.where || "",
+    localRev: LOCAL_REV,
+    state: srcState.state || "",
+    cause: srcState.cause || "",
+    applyErr: srcState.applyErr || "",
+    lastCheck: srcState.lastCheck || null,
     hasGh: !!String(readCfg().ghToken || "").trim()
   };
 });
@@ -4436,12 +4559,33 @@ ipcMain.handle("src:set", (event, p) => {
 });
 ipcMain.handle("src:check", async () => {
   await checkForUpdate();
-  return { ok: true, remote: srcState.remote, err: srcState.err, build: BUILD };
+  const st = srcState.state || (srcState.err ? "error" : "same");
+  let say;
+  if (st === "error") say = "الفحص فشل: " + (srcState.err || "سبب غير معروف");
+  else if (st === "newer") say = "فيه نسخة أحدث على المصدر: build " + srcState.remote + " · rev " + srcState.rev + ". اقفل البرنامج وافتحه وينزّل لوحده.";
+  else say = "نسختك هي الأحدث (build " + BUILD + " · rev " + LOCAL_REV + "). مفيش حاجة تنزّل.";
+  return { ok: st !== "error", state: st, say: say, cause: srcState.cause || "", remote: srcState.remote, rev: srcState.rev, build: BUILD, localRev: LOCAL_REV, err: srcState.err, checkedAt: srcState.checkedAt };
 });
 ipcMain.handle("src:update", async () => {
   await checkForUpdate();
   const applied = applyStagedUpdate();
-  return { ok: true, applied: applied, remote: srcState.remote, err: srcState.err, build: BUILD };
+  const say = applied
+    ? ("اتنزّل build " + applied + ". اقفل البرنامج وافتحه.")
+    : (srcState.applyErr ? ("مش قادر أنزّل: " + srcState.applyErr) : "مفيش تحديث أحدث — انت على build " + BUILD + " · rev " + LOCAL_REV);
+  return { ok: true, applied: applied, say: say, applyErr: srcState.applyErr || "", remote: srcState.remote, err: srcState.err, build: BUILD, localRev: LOCAL_REV };
+});
+
+/* التشخيص: بيتبعت مرة واحدة بس لما المستخدم يطلبه بنفسه */
+ipcMain.handle("diag:info", () => diagInfo());
+ipcMain.handle("diag:send", async () => {
+  const chat = String(readCfg().tgChat || "").trim();
+  if (!chat) return { ok: false, reason: "nobot" };
+  try {
+    await tgCall("sendMessage", { chat_id: chat, text: diagText(diagInfo()).slice(0, 3500), disable_web_page_preview: true });
+    return { ok: true, reason: "sent" };
+  } catch (e) {
+    return { ok: false, reason: "fail", err: describeErr(e).say };
+  }
 });
 
 
