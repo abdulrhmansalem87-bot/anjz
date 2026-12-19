@@ -1603,7 +1603,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 71;
+const BUILD = 72;
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
 
@@ -3381,6 +3381,58 @@ ipcMain.handle("cmd:cancel", (event, token) => {
     pendingCmd = null;
   }
   return { ok: true };
+});
+
+
+/* ---------- شبكة التبويبات: معاينة لكل تاب ---------- */
+const tabThumbs = new Map();
+const THUMB_MAX = 20;
+const THUMB_TTL = 90000;
+
+ipcMain.handle("tabs:previews", async () => {
+  const out = [];
+  let captured = 0;
+  const now = Date.now();
+  for (const t of tabs) {
+    const wc = t.view && t.view.webContents;
+    let thumb = null;
+    let snippet = "";
+    let title = "";
+    let url = "";
+    const cached = tabThumbs.get(t.id);
+    if (cached && (now - cached.at) < THUMB_TTL) thumb = cached.dataUrl;
+    try {
+      if (wc && !wc.isDestroyed()) {
+        title = String(wc.getTitle() || "");
+        url = String(wc.getURL() || "");
+        if (!thumb && captured < THUMB_MAX) {
+          captured++;
+          const img = await wc.capturePage();
+          if (img && !img.isEmpty()) {
+            const size = img.getSize();
+            const w = 360;
+            const hh = Math.max(1, Math.round((size.height || 1) * (w / Math.max(1, size.width || 1))));
+            thumb = img.resize({ width: w, height: hh, quality: "good" }).toDataURL();
+            if (thumb) tabThumbs.set(t.id, { dataUrl: thumb, at: Date.now() });
+          }
+        }
+        if (!thumb) {
+          snippet = String(await wc.executeJavaScript("(document.body?String(document.body.innerText||''):'').replace(/\s+/g,' ').slice(0,140)", true) || "");
+        }
+      }
+    } catch (e) {}
+    out.push({
+      id: t.id,
+      title: title || "تاب جديد",
+      url: url,
+      favicon: t.favicon || null,
+      workspaceId: t.workspaceId || null,
+      active: t.id === activeTabId,
+      thumb: thumb,
+      snippet: snippet
+    });
+  }
+  return { ok: true, tabs: out, captured: captured };
 });
 
 ipcMain.handle("tasks:list", () => ({

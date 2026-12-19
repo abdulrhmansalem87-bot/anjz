@@ -421,6 +421,26 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 .tab-log b{color:var(--text)}
 .tab-log .ok{color:var(--accent)}
 .tab-log .no{color:#f2545b}
+/* ===== شبكة التبويبات ===== */
+#tabGrid{position:fixed;inset:0;z-index:8000;background:rgba(8,11,16,.92);backdrop-filter:blur(6px);display:flex;flex-direction:column;padding:18px 22px;gap:14px}
+#tabGrid[hidden]{display:none}
+.tg-head{display:flex;align-items:center;gap:12px;color:var(--text);font-size:14px}
+.tg-head span{color:var(--muted);font-size:12px}
+.tg-head button{margin-inline-start:auto;border:1px solid var(--line);background:transparent;color:var(--text-soft);border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;cursor:pointer}
+#tgClose{margin-inline-start:0;font-size:16px;padding:4px 12px}
+#tgGrid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;align-content:start}
+.tg-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
+.tg-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.tg-card.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.tg-thumb{aspect-ratio:16/10;background:var(--chrome-2);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.tg-thumb img{width:100%;height:100%;object-fit:cover;object-position:top}
+.tg-fallback{padding:10px;font-size:11px;color:var(--muted);line-height:1.6;width:100%;height:100%;overflow:hidden}
+.tg-fallback .fav{width:18px;height:18px;border-radius:4px;margin-bottom:6px}
+.tg-meta{display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--line)}
+.tg-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.tg-title{flex:1;font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg-x{border:0;background:transparent;color:var(--muted);font-size:15px;cursor:pointer;padding:0 4px}
+.tg-x:hover{color:#f2545b}
 </style>
 </head>
 <body>
@@ -486,6 +506,16 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
   </div>
 </header>
 
+<div id="tabGrid" hidden>
+  <div class="tg-head">
+    <b>كل التبويبات</b>
+    <span id="tgCount"></span>
+    <button id="tgRefresh" type="button">تحديث</button>
+    <button id="tgClose" type="button" title="إغلاق">×</button>
+  </div>
+  <div id="tgGrid"></div>
+</div>
+
 <div id="cmdBar">
   <input id="cmdInput" type="text" placeholder="اكتب طلبك بأي لغة وبأي طريقة — قول اللي إنت عايزه" onkeydown="if(event.key==='Enter')runCmd()">
   <button id="cmdAttach" type="button" title="ملف" onclick="document.getElementById('cmdFile').click()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"></path></svg><span>ملف</span></button>
@@ -504,6 +534,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 
 <div id="tabs">
   <button id="newTab" onclick="createTab()" title="تبويب جديد (Ctrl+T)" data-i18n-title="tab.newtip">+</button>
+  <button id="gridBtn" type="button" title="كل التبويبات (Ctrl+Shift+G)" onclick="openTabGrid()">الشبكة</button>
 </div>
 
 <nav>
@@ -894,8 +925,9 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
     <div class="modal-body">
       <div class="modal-ver"><span id="aboutVer">0.1.0</span><span data-i18n="about.date">١٩ ديسمبر ٢٠٢٦</span></div>
       <div style="margin:6px 0 10px;padding:7px 10px;border:1px solid var(--accent);border-radius:8px;font-size:12px;color:var(--accent)">
-        الإصدار الحالي: <b id="aboutBuild">build 71</b> · ١٩ ديسمبر ٢٠٢٦
+        الإصدار الحالي: <b id="aboutBuild">build 72</b> · ١٩ ديسمبر ٢٠٢٦
       </div>
+      <div class="v-count" style="text-align:start">المالك والمطور: عبدالرحمن سالم — السالم</div>
       <div class="v-count" style="text-align:start">اللي بيطلع من جهازك تلاتة بس: سؤالك للمساعد · فحص التحديث · بوت تليجرام لو ربطته.</div>
       <p class="v-note">وكمان: نتيجة أوامر الوكيل تروح على ريبو جيتهاب بتاعك — بس لو انت ضبطت التوكن بنفسك.</p>
       <div data-i18n="about.lead">مساحة عمل ذكية: متصفح + إدارة أعمال + مساعد، في برنامج واحد على جهازك.</div>
@@ -4188,6 +4220,126 @@ document.addEventListener("DOMContentLoaded", function(){
     try { askAI(); } catch (e) {}
   });
   window.addEventListener("resize", function(){ if (rec.stream) recDraw(); });
+});
+
+
+/* ================= شبكة التبويبات (٧٢) ================= */
+var tgBusy = false;
+
+async function openTabGrid(){
+  var box = document.getElementById("tabGrid");
+  if (!box) return;
+  box.hidden = false;
+  await loadTabGrid();
+}
+
+function closeTabGrid(){
+  var box = document.getElementById("tabGrid");
+  if (box) box.hidden = true;
+}
+
+async function loadTabGrid(){
+  var a = window.anjzBrowser || {};
+  var grid = document.getElementById("tgGrid");
+  var cnt = document.getElementById("tgCount");
+  if (!grid || tgBusy) return;
+  tgBusy = true;
+  grid.innerHTML = "";
+  var loading = document.createElement("div");
+  loading.className = "as-info";
+  loading.textContent = "بجيب المعاينات…";
+  grid.appendChild(loading);
+  var r = null;
+  try { r = await a.tabsPreviews(); } catch (e) { r = null; }
+  grid.innerHTML = "";
+  var list = (r && r.tabs) || [];
+  if (cnt) cnt.textContent = list.length ? (list.length + " تاب") : "";
+  if (!list.length) {
+    var e = document.createElement("div");
+    e.className = "as-info";
+    e.textContent = "مفيش تبويبات مفتوحة.";
+    grid.appendChild(e);
+    tgBusy = false;
+    return;
+  }
+  var wsColors = {};
+  try {
+    (wsItems || []).forEach(function(w){ wsColors[w.id] = w.color || "#62d5c2"; });
+  } catch (e) {}
+  list.forEach(function(t){
+    var card = document.createElement("div");
+    card.className = "tg-card" + (t.active ? " active" : "");
+    var th = document.createElement("div");
+    th.className = "tg-thumb";
+    if (t.thumb) {
+      var img = document.createElement("img");
+      img.src = t.thumb;
+      img.alt = "";
+      th.appendChild(img);
+    } else {
+      var fb = document.createElement("div");
+      fb.className = "tg-fallback";
+      if (t.favicon) {
+        var f = document.createElement("img");
+        f.className = "fav";
+        f.src = t.favicon;
+        f.onerror = function(){ this.style.display = "none"; };
+        fb.appendChild(f);
+      }
+      var line = document.createElement("div");
+      var fbText = String(t.snippet || "").trim();
+      if (!fbText) {
+        var u = String(t.url || "");
+        fbText = (!u || u === "about:blank") ? "(صفحة فاضية)" : u;
+      }
+      line.textContent = fbText.slice(0, 130);
+      fb.appendChild(line);
+      th.appendChild(fb);
+    }
+    var meta = document.createElement("div");
+    meta.className = "tg-meta";
+    var dot = document.createElement("span");
+    dot.className = "tg-dot";
+    dot.style.background = wsColors[t.workspaceId] || "#62d5c2";
+    var title = document.createElement("span");
+    title.className = "tg-title";
+    title.textContent = String(t.title || "").slice(0, 70);
+    var x = document.createElement("button");
+    x.className = "tg-x";
+    x.type = "button";
+    x.textContent = "×";
+    x.title = "إغلاق التاب";
+    x.onclick = async function(ev){
+      ev.stopPropagation();
+      try { await window.anjzBrowser.closeTab(t.id); } catch (e) {}
+      setTimeout(loadTabGrid, 250);
+    };
+    meta.appendChild(dot);
+    meta.appendChild(title);
+    meta.appendChild(x);
+    card.appendChild(th);
+    card.appendChild(meta);
+    card.onclick = async function(){
+      try { await window.anjzBrowser.switchTab(t.id); } catch (e) {}
+      closeTabGrid();
+    };
+    grid.appendChild(card);
+  });
+  tgBusy = false;
+}
+
+document.addEventListener("DOMContentLoaded", function(){
+  var gb = document.getElementById("gridBtn");
+  var gc = document.getElementById("tgClose");
+  var gr = document.getElementById("tgRefresh");
+  if (gc) gc.addEventListener("click", closeTabGrid);
+  if (gr) gr.addEventListener("click", loadTabGrid);
+  document.addEventListener("keydown", function(e){
+    if (e.ctrlKey && e.shiftKey && (e.key === "G" || e.key === "g")) { e.preventDefault(); openTabGrid(); }
+    if (e.key === "Escape") closeTabGrid();
+  });
+  var box = document.getElementById("tabGrid");
+  if (box) box.addEventListener("click", function(e){ if (e.target === box) closeTabGrid(); });
 });
 
 </script>
