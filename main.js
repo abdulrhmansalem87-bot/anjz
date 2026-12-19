@@ -1603,7 +1603,8 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 72;
+const BUILD = 73;
+const LOCAL_REV = 1;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
 
@@ -1679,7 +1680,16 @@ function applyStagedUpdate() {
   }
 }
 
-const srcState = { remote: null, checkedAt: null, err: null, say: "", out: "", where: "" };
+const srcState = { remote: null, rev: null, checkedAt: null, err: null, say: "", out: "", where: "" };
+/* قرار التحديث: رقم بناء أعلى، أو نفس رقم البناء مع rev أعلى (تصليح بدون حرق رقم) */
+function isNewer(remoteVer, remoteRev, localBuild, localRev) {
+  const v = Number(remoteVer);
+  const r = Number(remoteRev || 0);
+  if (!isFinite(v) || v <= 0) return false;
+  if (v > localBuild) return true;
+  if (v !== localBuild) return false;
+  return isFinite(r) && r > Number(localRev || 0);
+}
 async function checkForUpdate() {
   srcState.checkedAt = Date.now();
   srcState.err = null;
@@ -1687,9 +1697,10 @@ async function checkForUpdate() {
     const raw = await fetchText(UPDATE_BASE + "version.json?t=" + Date.now());
     const meta = JSON.parse(raw);
     const remote = Number(meta && meta.version);
+    const remoteRev = Number((meta && meta.rev) || 0);
     srcState.remote = isFinite(remote) ? remote : null;
-    if (!remote || !isFinite(remote)) return;
-    if (remote <= BUILD) return;
+    srcState.rev = isFinite(remoteRev) ? remoteRev : 0;
+    if (!isNewer(remote, remoteRev, BUILD, LOCAL_REV)) return;
 
     /* كل نسخة في مجلدها — مسار جديد = الكاش مايخدمش نسخة قديمة */
     const sub = String((meta && meta.dir) || "");
@@ -1703,7 +1714,7 @@ async function checkForUpdate() {
       if (name === "index.html" && body.indexOf("</html>") === -1) throw new Error("index.html truncated");
       fs.writeFileSync(path.join(dir, name), body);
     }
-    fs.writeFileSync(path.join(dir, "ready.json"), JSON.stringify({ version: remote, from: BUILD, at: Date.now() }));
+    fs.writeFileSync(path.join(dir, "ready.json"), JSON.stringify({ version: remote, rev: srcState.rev, from: BUILD, fromRev: LOCAL_REV, at: Date.now() }));
     if (win && !win.isDestroyed()) win.webContents.send("update:ready", { version: remote });
   } catch (e) { srcState.err = String((e && e.message) || e); }
 }
