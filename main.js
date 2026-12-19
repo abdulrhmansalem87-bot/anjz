@@ -1653,7 +1653,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 76;
+const BUILD = 77;
 const LOCAL_REV = 1;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
@@ -1729,6 +1729,24 @@ function applyStagedUpdate() {
     return null;
   }
 }
+
+/* ---------- تثبيت مجلد بيانات المستخدم ----------
+   لو البرنامج اتفتح من أيقونة الديسكتوب أو من npm start أو من .bat،
+   لازم يقرأ نفس البيانات. لو المجلد الافتراضي فاضي وفيه مجلد تاني
+   فيه settings.json، نستخدمه. */
+(function pinUserData() {
+  try {
+    const appData = app.getPath("appData");
+    const cur = app.getPath("userData");
+    const has = p => { try { return fs.existsSync(path.join(p, "settings.json")); } catch (e) { return false; } };
+    if (has(cur)) return;
+    const names = ["anjz", "ANJZ", "anjaz", "Anjaz"];
+    for (const n of names) {
+      const cand = path.join(appData, n);
+      if (cand !== cur && has(cand)) { app.setPath("userData", cand); return; }
+    }
+  } catch (e) {}
+})();
 
 const srcState = { remote: null, rev: null, checkedAt: null, err: null, say: "", out: "", where: "" };
 /* قرار التحديث: رقم بناء أعلى، أو نفس رقم البناء مع rev أعلى (تصليح بدون حرق رقم) */

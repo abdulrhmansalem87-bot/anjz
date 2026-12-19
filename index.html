@@ -229,7 +229,9 @@ main{padding:34px 24px}
 .steps h2{font-size:13px;letter-spacing:.3px;margin:0 0 12px;color:var(--muted);font-weight:700}
 .steps ol{margin:0;padding-inline-start:20px;font-size:12.5px;line-height:2.2;color:var(--text-soft)}
 #browserStatus{text-align:center;margin-top:22px;font-size:11px;color:var(--muted);opacity:.7}
-footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;font-size:10.5px;color:var(--muted);opacity:.65}
+footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;font-size:10.5px;color:var(--muted);display:flex;flex-direction:column;gap:7px}
+#footLine{opacity:.65}
+#actPanel{background:var(--chrome-2);border:1px solid var(--border-strong);border-radius:10px;box-shadow:0 6px 16px rgba(0,0,0,.35);padding:8px 11px;font-size:11.5px;color:var(--text);opacity:1;max-width:420px;margin-inline-end:auto}
 
 #assistant{background:var(--chrome);border-inline-start:1px solid var(--line)}
 .as-head{padding:14px 16px;border-bottom:1px solid var(--line)}
@@ -244,7 +246,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 .m-tabs button.on{background:var(--surface);color:var(--text);border-color:var(--border-strong)}
 #actChip{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:2px 10px;font-size:10.5px;font-family:inherit;cursor:pointer;margin-inline-start:8px}
 #actChip:hover{color:var(--text);border-color:var(--border-strong)}
-#actPanel{position:fixed;inset-inline-start:12px;bottom:34px;z-index:9200;background:var(--panel);border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.45);padding:10px 12px;min-width:230px;font-size:12px;color:var(--text)}
+
 #actPanel .ar-row{display:flex;justify-content:space-between;gap:14px;padding:3px 0}
 #actPanel .ar-k{color:var(--muted)}
 #actPanel .ar-v{font-weight:700;font-variant-numeric:tabular-nums}
@@ -491,7 +493,6 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
         <button id="tabsBtn" type="button"><span data-i18n="m.tabs">التابات</span><span class="m-val" id="tabsCount">—</span></button>
         <button id="vaultBtn" type="button"><span data-i18n="m.vault">الخزنة</span><span class="m-val" id="vaultCount">0</span></button>
         <button id="tasksBtn" type="button"><span data-i18n="m.tasks">المهام</span><span class="m-val" id="tasksCount">0</span></button>
-        <div class="m-user"><span data-i18n="m.currentuser">المستخدم الحالي</span><span class="m-val" id="userVal">—</span></div>
       </div>
       <div class="m-sec">
         <button id="moreToggle" type="button" aria-expanded="false"><span data-i18n="m.more">المزيد</span><span class="m-val">▾</span></button>
@@ -1095,15 +1096,17 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
   </aside>
 </div>
 
-<footer>ANJZ · Intelligent Business Workspace<span id="adBlock"></span><button id="actChip" type="button" hidden title="نشاط النهاردة"></button></footer>
-<div id="actPanel" hidden>
+<footer>
+  <div id="footLine">ANJZ · Intelligent Business Workspace<span id="adBlock"></span><button id="actChip" type="button" hidden title="نشاط النهاردة"></button></div>
+  <div id="actPanel" hidden>
   <div class="ar-row"><span class="ar-k" data-i18n="act.cmds">أوامر نُفّذت</span><span class="ar-v" id="actCmds">0</span></div>
   <div class="ar-row"><span class="ar-k" data-i18n="act.blocked">طلبات محجوبة</span><span class="ar-v" id="actBlocked">0</span></div>
   <div class="ar-row"><span class="ar-k" data-i18n="act.replies">رسائل اترد عليها</span><span class="ar-v" id="actReplies">0</span></div>
   <div class="ar-row"><span class="ar-k" data-i18n="act.tabs">تابات مفتوحة</span><span class="ar-v" id="actTabs">0</span></div>
   <div class="ar-row"><span class="ar-k" data-i18n="act.mem">ذاكرة التطبيق</span><span class="ar-v" id="actMem">0</span></div>
   <div class="ar-note" data-i18n="act.note">العدّ محلي على جهازك — مفيش أي رقم بيتبعت لأي مكان.</div>
-</div>
+  </div>
+</footer>
 
 <script>
 
@@ -3301,6 +3304,17 @@ paintTg();
       });
     });
   });
+  var menuEl=document.getElementById("moreMenu");
+  if(menuEl){
+    menuEl.addEventListener("click",function(){});
+    var obs=new MutationObserver(function(){
+      Array.prototype.forEach.call(menuEl.querySelectorAll(".m-val"),function(v){
+        var t=String(v.textContent||"").trim();
+        v.style.display=(t===""||t==="—")?"none":"";
+      });
+    });
+    obs.observe(menuEl,{childList:true,subtree:true,characterData:true});
+  }
   var tb=document.getElementById("tabsBtn");
   if(tb) tb.addEventListener("click",function(){
     try{ document.getElementById("moreBtn").click(); }catch(e){}
