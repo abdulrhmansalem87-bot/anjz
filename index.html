@@ -410,6 +410,8 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 </div>
 <div id="cmdMsg"></div>
 <div id="statusBar">
+  <span id="micStatus" style="display:none;flex:1;text-align:center;color:#ffb3b6;font-weight:600"></span>
+  <button id="micAction" type="button" style="display:none">حط المفتاح</button>
   <span id="stText">المهمة: مش شغالة</span>
   <button id="stStop" type="button">إيقاف الكل</button>
   <button id="stStart" type="button">تشغيل الكل</button>
@@ -1012,9 +1014,43 @@ function resetMics(){
   micActiveBtn=null;
 }
 
+function micDetail(title, body, actionLabel, onAction){
+  const old=document.getElementById("micDetail"); if(old) old.remove();
+  const wrap=document.createElement("div");
+  wrap.id="micDetail";
+  wrap.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(4,8,14,.72);display:flex;align-items:center;justify-content:center;direction:rtl";
+  const box=document.createElement("div");
+  box.style.cssText="width:min(520px,90vw);max-height:80vh;overflow:auto;background:#151a1f;color:#e7ebee;border:1px solid #2b3138;border-radius:14px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.6)";
+  const t=document.createElement("div"); t.textContent=title;
+  t.style.cssText="font-size:15px;font-weight:600;margin-bottom:10px";
+  const b=document.createElement("div"); b.textContent=body;
+  b.style.cssText="font-size:12px;line-height:1.9;color:#b8c2c9;white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left;background:#0f1317;border:1px solid #242a30;border-radius:8px;padding:10px 12px";
+  const row=document.createElement("div");
+  row.style.cssText="display:flex;gap:8px;margin-top:14px;justify-content:flex-end";
+  const mk=(txt,fn,primary)=>{
+    const x=document.createElement("button"); x.type="button"; x.textContent=txt;
+    x.style.cssText="border:1px solid "+(primary?"#12b886":"#2b3138")+";background:"+(primary?"#12b886":"transparent")+";color:"+(primary?"#04231a":"#e7ebee")+";border-radius:8px;padding:6px 16px;cursor:pointer;font-size:12px";
+    x.addEventListener("click",fn); return x;
+  };
+  const close=()=>{ try{ wrap.remove(); window.anjzBrowser.setModal(false); }catch(e){} };
+  row.appendChild(mk("انسخ",async()=>{
+    try{ await navigator.clipboard.writeText(String(body)); }catch(e){}
+    row.lastChild.textContent="إغلاق";
+  }));
+  if(actionLabel) row.appendChild(mk(actionLabel,()=>{ close(); try{ onAction&&onAction(); }catch(e){} },true));
+  row.appendChild(mk("إغلاق",close,false));
+  box.appendChild(t); box.appendChild(b); box.appendChild(row);
+  wrap.appendChild(box);
+  wrap.addEventListener("click",ev=>{ if(ev.target===wrap) close(); });
+  document.body.appendChild(wrap);
+  try{ window.anjzBrowser.setModal(true); }catch(e){}
+}
+
 function micHide(){
   const el=document.getElementById("micToast");
   if(el) el.style.display="none";
+  const a=document.getElementById("micAction");
+  if(a){ a.style.display="none"; a.onclick=null; }
 }
 
 function micSay(msg, opt){
@@ -1027,6 +1063,17 @@ function micSay(msg, opt){
     document.body.appendChild(el);
   }
   el.innerHTML="";
+  try{
+    const top=document.getElementById("micStatus");
+    const act=document.getElementById("micAction");
+    if(top){ top.textContent=String(msg).split("\n")[0].slice(0,90); top.style.display="block"; clearTimeout(micSay._top); micSay._top=setTimeout(function(){ top.style.display="none"; if(act) act.style.display="none"; }, opt.sticky?30000:6000); }
+    if(act){
+      if(opt.action){
+        act.textContent=opt.action; act.style.display="inline-block";
+        act.onclick=function(ev){ ev.preventDefault(); ev.stopPropagation(); try{ if(opt.onAction) opt.onAction(); }catch(e){} micHide(); };
+      } else { act.style.display="none"; act.onclick=null; }
+    }
+  }catch(e){}
   const t=document.createElement("div"); t.textContent=msg; el.appendChild(t);
   if(opt.action){
     const b=document.createElement("button");
@@ -1069,7 +1116,17 @@ async function startVoiceFor(targetId, btnEl){
     ? targetId
     : (document.getElementById(targetId||"url")||urlInput);
 
-  if(micRec){ try{ micRec.stop(); }catch(e){} return; }
+  /* مسجل شغال؟ وقفه. مسجل عالق من مرة فاتت؟ نفضيه ونكمل بدل ما يقفل كل حاجة. */
+  if(micRec){
+    const st=String(micRec.state||"");
+    if(st==="recording"){ try{ micRec.stop(); }catch(e){} return; }
+    try{ micRec.stop(); }catch(e){}
+    micRec=null; micChunks=[];
+    try{ if(micStream) micStream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+    micStream=null;
+    clearTimeout(micTimer); micTimer=null;
+    resetMics();
+  }
 
   /* المفتاح قبل التسجيل: مفيش فايدة يسجل وهو مش هيتحول */
   try{
@@ -1133,7 +1190,8 @@ async function startVoiceFor(targetId, btnEl){
         micSay("محتاج مفتاح المساعد عشان يحوّل الكلام.", {sticky:true, action:"حط المفتاح",
           onAction:function(){ const b=document.getElementById("aiKeyBtn"); if(b) b.click(); }});
       } else {
-        micSay("التسجيل اتعمل ("+size+" بايت) بس التحويل فشل:\n"+err.slice(0,120),{sticky:true});
+        micSay("التحويل فشل — الصوت اتسجل عادي", {sticky:true, action:"التفاصيل",
+          onAction:function(){ micDetail("التحويل فشل", "الصوت اتسجل ("+size+" بايت) بس التحويل رجع خطأ:\n\n"+err, null, null); }});
       }
       return;
     }
@@ -1246,11 +1304,12 @@ async function openControlPanel(){
   const close=document.createElement("button");
   close.type="button"; close.textContent="إغلاق";
   close.style.cssText="margin-top:16px;border:1px solid var(--line,#2b3138);background:transparent;color:inherit;border-radius:8px;padding:6px 16px;cursor:pointer;font-size:12px";
-  close.addEventListener("click",()=>wrap.remove());
+  close.addEventListener("click",()=>{ wrap.remove(); try{ window.anjzBrowser.setModal(false); }catch(e){} });
   box.appendChild(close);
 
-  wrap.addEventListener("click",ev=>{ if(ev.target===wrap) wrap.remove(); });
+  wrap.addEventListener("click",ev=>{ if(ev.target===wrap){ wrap.remove(); try{ window.anjzBrowser.setModal(false); }catch(e){} } });
   document.body.appendChild(wrap);
+  try{ window.anjzBrowser.setModal(true); }catch(e){}
 }
 
 async function refreshCtrlVal(){
@@ -1260,6 +1319,19 @@ async function refreshCtrlVal(){
   if(!r) return;
   el.textContent = (r.remote && r.remote>r.build) ? ("تحديث "+r.remote) : ("نسخة "+r.build);
 }
+
+/* حراسة: لو المسجل عالق مش بيسجل، نفضيه كل ٣ ثواني */
+setInterval(function(){
+  try{
+    if(micRec && String(micRec.state||"")!=="recording"){
+      micRec=null; micChunks=[];
+      try{ if(micStream) micStream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+      micStream=null; clearTimeout(micTimer); micTimer=null;
+      resetMics();
+    }
+  }catch(e){}
+},3000);
+window.addEventListener("focus",function(){ try{ if(micRec && String(micRec.state||"")!=="recording"){ micRec=null; resetMics(); } }catch(e){} });
 
 try{
   const cb=document.getElementById("ctrlBtn");

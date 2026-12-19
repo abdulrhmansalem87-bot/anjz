@@ -1447,7 +1447,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 42;
+const BUILD = 47;
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
 
@@ -1535,16 +1535,21 @@ async function checkForUpdate() {
     if (!remote || !isFinite(remote)) return;
     if (remote <= BUILD) return;
 
+    /* كل نسخة في مجلدها — مسار جديد = الكاش مايخدمش نسخة قديمة */
+    const sub = String((meta && meta.dir) || "");
+    const srcBase = UPDATE_BASE + sub;
     const dir = updateDir();
     fs.mkdirSync(dir, { recursive: true });
     for (const name of UPDATE_NAMES) {
-      const body = await fetchText(UPDATE_BASE + name + "?t=" + Date.now());
+      const body = await fetchText(srcBase + name + "?t=" + Date.now());
       if (!body || body.length < 500) throw new Error("bad " + name);
+      if (name === "main.js" && body.indexOf("const BUILD = ") === -1) throw new Error("main.js not js");
+      if (name === "index.html" && body.indexOf("</html>") === -1) throw new Error("index.html truncated");
       fs.writeFileSync(path.join(dir, name), body);
     }
     fs.writeFileSync(path.join(dir, "ready.json"), JSON.stringify({ version: remote, from: BUILD, at: Date.now() }));
     if (win && !win.isDestroyed()) win.webContents.send("update:ready", { version: remote });
-  } catch (e) {}
+  } catch (e) { srcState.err = String((e && e.message) || e); }
 }
 
 /* ---------- تحكم الموبايل (تليجرام) ---------- */
@@ -2987,23 +2992,32 @@ ipcMain.handle("voice:transcribe", async (event, payload) => {
     "اكتب النص بس من غير أي شرح ولا تعليق ولا ترقيم زيادة. " +
     "لو الكلام مش مسموع اكتب كلمة واحدة: فاضي";
 
-  let lastErr = "";
-  for (const model of AI_MODELS) {
-    try {
-      const r = await geminiParts(model, key, [
-        { inline_data: { mime_type: mime, data: b64 } },
-        { text: prompt }
-      ], 45000, 400);
-      let text = String(r.text || "").trim();
-      text = text.replace(/^[\s"'«»]+|[\s"'«»]+$/g, "").trim();
-      if (text === "فاضي") text = "";
-      if (text) return { ok: true, text, model };
-    } catch (e) {
-      lastErr = String((e && e.message) || e);
-      if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED|403/i.test(lastErr)) break;
+  const models = AI_MODELS.concat(["gemini-2.5-flash-lite", "gemini-2.0-flash-lite"]);
+  const mimes = [mime, "audio/ogg", "audio/webm", "audio/mp4"].filter((m, i, a) => a.indexOf(m) === i);
+  const errs = [];
+  for (const model of models) {
+    for (const m of mimes) {
+      try {
+        const r = await geminiParts(model, key, [
+          { inline_data: { mime_type: m, data: b64 } },
+          { text: prompt }
+        ], 45000, 400);
+        let text = String(r.text || "").trim();
+        text = text.replace(/^[\s"'«»]+|[\s"'«»]+$/g, "").trim();
+        if (text === "فاضي") text = "";
+        if (text) return { ok: true, text, model: model + " / " + m };
+      } catch (e) {
+        const msg = String((e && e.message) || e);
+        errs.push(model + " [" + m + "]: " + msg);
+        if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED|403/i.test(msg)) {
+          return { ok: false, error: errs.join("\n") };
+        }
+        if (/not found|NOT_FOUND|404/i.test(msg)) break;
+      }
     }
   }
-  return { ok: false, error: lastErr || "failed" };
+  const useful = errs.filter(x => !/not found|NOT_FOUND|404/i.test(x));
+  return { ok: false, error: (useful.length ? useful : errs).slice(0, 4).join("\n") || "failed" };
 });
 
 ipcMain.handle("ai:key-get", () => {
