@@ -1660,7 +1660,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 80;
+const BUILD = 81;
 const LOCAL_REV = 1;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
@@ -2121,7 +2121,7 @@ async function makeLocalFile(request) {
   const ps1 = path.join(dir, slug + ".ps1");
   const bat = path.join(dir, slug + ".bat");
   try {
-    fs.writeFileSync(ps1, "\ufeff" + g.code + "\n", "utf8");
+    fs.writeFileSync(ps1, "\ufeff" + "# " + ANJZ_STAMP + "\n" + g.code + "\n", "utf8");
     fs.writeFileSync(bat, [
       "@echo off",
       "chcp 65001 >nul",
@@ -4588,6 +4588,228 @@ ipcMain.handle("diag:send", async () => {
   }
 });
 
+
+/* ================= «امتحنّي» =================
+   كل الملفات بتتحفظ على جهاز المستخدم في مجلد البرنامج.
+   مفيش تخزين عندنا ومفيش أرشيف. نص الملف بيتبعت للموديل وقت التوليد بس. */
+function examDir() { return path.join(app.getPath("userData"), "exam"); }
+function examManifestFile() { return path.join(examDir(), "manifest.json"); }
+function examManifest() {
+  try { return JSON.parse(fs.readFileSync(examManifestFile(), "utf8")); } catch (e) { return { items: [] }; }
+}
+function examSaveManifest(m) {
+  try { fs.mkdirSync(examDir(), { recursive: true }); fs.writeFileSync(examManifestFile(), JSON.stringify(m)); } catch (e) {}
+}
+
+/* استخراج أول كائن JSON من رد الموديل — من غير ما نفترض شكل الرد */
+function grabJson(text) {
+  const raw = String(text || "");
+  const a = raw.indexOf("{");
+  const b = raw.lastIndexOf("}");
+  if (a === -1 || b <= a) return null;
+  try { return JSON.parse(raw.slice(a, b + 1)); } catch (e) {}
+  try { return JSON.parse(raw.slice(a, b + 1).replace(/,\s*([}\]])/g, "$1")); } catch (e) {}
+  return null;
+}
+
+function examParts(kind, limit, byteCap) {
+  const m = examManifest();
+  const items = m.items.filter(x => x.kind === kind).slice(0, limit);
+  const parts = [];
+  let used = 0;
+  const cap = byteCap || 12 * 1024 * 1024;
+  for (const it of items) {
+    let buf = null;
+    try { buf = fs.readFileSync(it.file); } catch (e) { continue; }
+    if (/^text\//.test(it.mime) || /\.(txt|md|csv)$/i.test(it.name)) {
+      parts.push({ text: "ملف: " + it.name + "\n" + buf.toString("utf8").slice(0, 20000) });
+      used += Math.min(buf.length, 20000);
+      continue;
+    }
+    if (used + buf.length > cap) continue;
+    used += buf.length;
+    parts.push({ inline_data: { mime_type: it.mime || "image/png", data: buf.toString("base64") } });
+    parts.push({ text: "اسم الملف اللي فوق: " + it.name });
+  }
+  return parts;
+}
+
+ipcMain.handle("exam:add", (event, p) => {
+  const kind = (p && p.kind === "paper") ? "paper" : "lecture";
+  const data = String((p && p.data) || "");
+  if (!data) return { ok: false, error: "empty" };
+  let buf = null;
+  try { buf = Buffer.from(data, "base64"); } catch (e) { return { ok: false, error: "bad-data" }; }
+  if (!buf || !buf.length) return { ok: false, error: "empty" };
+  if (buf.length > 12 * 1024 * 1024) return { ok: false, error: "big" };
+  const m = examManifest();
+  if (m.items.filter(x => x.kind === kind).length >= 12) return { ok: false, error: "too-many" };
+  try { fs.mkdirSync(examDir(), { recursive: true }); } catch (e) {}
+  const id = "f" + Date.now() + Math.floor(Math.random() * 900 + 100);
+  const file = path.join(examDir(), id + ".bin");
+  try { fs.writeFileSync(file, buf); } catch (e) { return { ok: false, error: "write" }; }
+  m.items.push({
+    id: id, kind: kind,
+    name: String((p && p.name) || "ملف").slice(0, 120),
+    mime: String((p && p.mime) || "application/octet-stream"),
+    size: buf.length, at: Date.now(), file: file
+  });
+  examSaveManifest(m);
+  return { ok: true, id: id, size: buf.length };
+});
+
+ipcMain.handle("exam:list", () => {
+  const m = examManifest();
+  return { ok: true, items: m.items.map(x => ({ id: x.id, kind: x.kind, name: x.name, size: x.size, at: x.at })) };
+});
+
+ipcMain.handle("exam:remove", (event, id) => {
+  const m = examManifest();
+  const it = m.items.filter(x => x.id === id)[0];
+  if (it) { try { fs.unlinkSync(it.file); } catch (e) {} }
+  m.items = m.items.filter(x => x.id !== id);
+  examSaveManifest(m);
+  return { ok: true };
+});
+
+ipcMain.handle("exam:clear", () => {
+  const m = examManifest();
+  for (const it of m.items) { try { fs.unlinkSync(it.file); } catch (e) {} }
+  examSaveManifest({ items: [] });
+  return { ok: true };
+});
+
+const EXAM_STRUCTURE_ASK = [
+  "دي امتحانات قديمة لنفس المادة. حلّلها وارجع تركيب الامتحان بس.",
+  "المطلوب: كل موضوع في المادة، وعدد الأسئلة اللي بييجي منه في الامتحان، ونوع الأسئلة، وطول الامتحان بالدقايق.",
+  "متألفش أسئلة. متشرحش. ارجع JSON بس بالشكل ده:",
+  '{"durationMin":90,"totalQuestions":40,"types":{"mcq":30,"truefalse":5,"short":5},"topics":[{"name":"اسم الموضوع","count":12,"types":["mcq","short"]}]}',
+  "المجموع في topics لازم يساوي totalQuestions. لو مش متأكد من رقم، قدّره من تكرار الموضوع في الامتحانات."
+].join("\n");
+
+ipcMain.handle("exam:structure", async () => {
+  const key = String(readCfg().geminiKey || "").trim();
+  if (!key) return { ok: false, error: "no-key" };
+  const parts = examParts("paper", 3);
+  if (!parts.length) return { ok: false, error: "no-papers" };
+  parts.push({ text: EXAM_STRUCTURE_ASK });
+  let last = "";
+  for (const model of (await pickModels(key)).slice(0, 3)) {
+    try {
+      const r = await geminiParts(model, key, parts, 90000, 2000);
+      const j = grabJson(r && r.text);
+      if (j && Array.isArray(j.topics) && j.topics.length) return { ok: true, structure: j, model: model };
+      last = "الرد مش JSON سليم";
+    } catch (e) {
+      last = String((e && e.message) || e);
+      if (/API key|PERMISSION_DENIED|403/i.test(last)) break;
+    }
+  }
+  return { ok: false, error: last || "failed" };
+});
+
+function examAsk(structure, count, minutes) {
+  return [
+    "اعمل امتحان تدريبي من المحاضرات المرفقة، بنفس تركيب امتحان الدكتور اللي في الـJSON.",
+    "التركيب: " + JSON.stringify(structure),
+    "عدد الأسئلة المطلوب: " + count + " · المدة: " + minutes + " دقيقة.",
+    "قواعد صارمة:",
+    "1) وزّع الأسئلة على المواضيع بنفس النسب اللي في التركيب. أي موضوع عدده صفر ما يجيش سؤال منه.",
+    "2) نفس أنواع الأسئلة اللي في التركيب.",
+    "3) كل سؤال لازم يكون له مصدر: اسم المحاضرة ورقم الصفحة اللي السؤال جاي منها. لو مش عارف الصفحة اكتب null.",
+    "4) ممنوع سؤال إجابته مش موجودة في المحاضرات. لو مش لاقي مادة كفاية، قلل عدد الأسئلة واكتب السبب في note.",
+    "5) اختيار من متعدد: 4 اختيارات، واحدة صح. صح وغلط: answer = true أو false. سؤال مقالي قصير: answer نص قصير.",
+    "6) ارجع JSON بس بالشكل:",
+    '{"note":"","questions":[{"n":1,"type":"mcq","topic":"","q":"","choices":["","","",""],"answer":0,"source":{"lecture":"","page":12}}]}'
+  ].join("\n");
+}
+
+ipcMain.handle("exam:generate", async (event, p) => {
+  const key = String(readCfg().geminiKey || "").trim();
+  if (!key) return { ok: false, error: "no-key" };
+  const structure = (p && p.structure) || null;
+  if (!structure) return { ok: false, error: "no-structure" };
+  const count = Math.max(5, Math.min(60, Number((p && p.count) || structure.totalQuestions || 20)));
+  const minutes = Math.max(5, Math.min(240, Number((p && p.minutes) || structure.durationMin || 60)));
+  const parts = examParts("lecture", 6);
+  if (!parts.length) return { ok: false, error: "no-lectures" };
+  parts.push({ text: examAsk(structure, count, minutes) });
+  let last = "";
+  for (const model of (await pickModels(key)).slice(0, 3)) {
+    try {
+      const r = await geminiParts(model, key, parts, 120000, 8000);
+      const j = grabJson(r && r.text);
+      if (j && Array.isArray(j.questions) && j.questions.length) {
+        const exam = { at: Date.now(), minutes: minutes, note: String(j.note || ""), questions: j.questions.slice(0, 60) };
+        try { fs.mkdirSync(examDir(), { recursive: true }); fs.writeFileSync(path.join(examDir(), "current.json"), JSON.stringify(exam)); } catch (e) {}
+        return { ok: true, exam: exam, model: model };
+      }
+      last = "الرد مش JSON سليم";
+    } catch (e) {
+      last = String((e && e.message) || e);
+      if (/API key|PERMISSION_DENIED|403/i.test(last)) break;
+    }
+  }
+  return { ok: false, error: last || "failed" };
+});
+
+ipcMain.handle("exam:grade", async (event, p) => {
+  const exam = (p && p.exam) || null;
+  const answers = (p && p.answers) || {};
+  if (!exam || !Array.isArray(exam.questions)) return { ok: false, error: "no-exam" };
+  const rows = [];
+  const openOnes = [];
+  for (const q of exam.questions) {
+    const a = answers[String(q.n)];
+    if (q.type === "mcq") {
+      const ok = Number(a) === Number(q.answer);
+      rows.push({ n: q.n, ok: ok, got: (q.choices && q.choices[a]) || "—", want: (q.choices && q.choices[q.answer]) || "—", source: q.source || null, q: q.q, type: "mcq" });
+    } else if (q.type === "truefalse") {
+      const ok = String(a) === String(q.answer);
+      rows.push({ n: q.n, ok: ok, got: String(a), want: String(q.answer), source: q.source || null, q: q.q, type: "truefalse" });
+    } else {
+      openOnes.push(q);
+      rows.push({ n: q.n, ok: null, got: String(a || ""), want: String(q.answer || ""), source: q.source || null, q: q.q, type: "short" });
+    }
+  }
+  /* الأسئلة المفتوحة بتتصحح مرة واحدة في نداء واحد */
+  if (openOnes.length) {
+    const key = String(readCfg().geminiKey || "").trim();
+    if (key) {
+      const ask = [
+        "صحّح إجابات الطالب على الأسئلة دي. كن متساهل مع الصياغة، وحازم مع المعنى.",
+        "ارجع JSON بس: {\"rows\":[{\"n\":1,\"ok\":true,\"note\":\"سبب مختصر\"}]}",
+        "الأسئلة والإجابات:",
+        JSON.stringify(openOnes.map(q => ({ n: q.n, q: q.q, model: q.answer, student: String(answers[String(q.n)] || "") })))
+      ].join("\n");
+      for (const model of (await pickModels(key)).slice(0, 2)) {
+        try {
+          const r = await geminiCall(model, key, ask, 45000, 1500);
+          const j = grabJson(r && r.text);
+          if (j && Array.isArray(j.rows)) {
+            for (const x of j.rows) {
+              const row = rows.filter(y => y.n === x.n)[0];
+              if (row) { row.ok = !!x.ok; row.note = String(x.note || ""); }
+            }
+            break;
+          }
+        } catch (e) {}
+      }
+    }
+  }
+  const graded = rows.filter(r => r.ok === true).length;
+  const total = rows.length;
+  return { ok: true, rows: rows, graded: graded, total: total, percent: total ? Math.round((graded / total) * 100) : 0 };
+});
+
+/* التوقيع: بيتحط على أي ملف البرنامج بيطلعه للمستخدم */
+const ANJZ_STAMP = "اتعملت بـ ANJZ";
+function stampText(t) {
+  const s2 = String(t || "");
+  if (s2.indexOf(ANJZ_STAMP) !== -1) return s2;
+  return s2 + "\n\n" + ANJZ_STAMP;
+}
+ipcMain.handle("exam:stamp", () => ({ ok: true, stamp: ANJZ_STAMP, text: stampText }));
 
 /* إرسال تقرير مشكلة */
 ipcMain.handle("report:send", async (event, payload) => {

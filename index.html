@@ -558,6 +558,7 @@ main::-webkit-scrollbar-thumb:hover{background:var(--muted);background-clip:padd
           <div class="m-pane" data-mpane="about" hidden>
             <button id="shareBtn" type="button"><span data-i18n="m.share">شارك ANJZ</span><span class="m-val">كود</span></button>
             <button id="featureBtn" type="button"><span data-i18n="m.feature">اطلب ميزة</span><span class="m-val">جديد</span></button>
+            <button id="examBtn" type="button"><span data-i18n="m.exam">امتحنّي</span><span class="m-val" id="examVal">—</span></button>
             <button id="onbBtn" type="button"><span data-i18n="m.basics">الأساسيات</span><span class="m-val">↺</span></button>
             <button id="cmdHelpBtn" type="button"><span data-i18n="m.cmds">الأوامر</span><span class="m-val">؟</span></button>
             <button id="aboutBtn" type="button"><span data-i18n="m.about">عن ANJZ</span><span class="m-val" id="verVal">—</span></button>
@@ -2861,6 +2862,7 @@ const I18N={
     "m.userprefix":"",
     "ws.mode":"وضع المساحة","ws.color":"لون المساحة","ws.access":"إذن الوكيل في المساحة","ws.read":"قراءة بس","ws.full":"قراءة وتنفيذ",
     "m.cmds":"الأوامر",
+    "m.exam":"امتحنّي",
     "m.basics":"الأساسيات",
     "cmds.title":"الأوامر اللي ANJZ بيفهمها",
     "cmds.lead":"دي أوامر شغالة دلوقتي فعلًا. اكتبها زي ما هي، أو قولها بكلامك.",
@@ -2924,6 +2926,7 @@ const I18N={
     "m.userprefix":"",
     "ws.mode":"Workspace mode","ws.color":"Workspace colour","ws.access":"Agent permission","ws.read":"Read only","ws.full":"Read & act",
     "m.cmds":"Commands",
+    "m.exam":"Exam me",
     "m.basics":"Basics",
     "cmds.title":"Commands ANJZ understands",
     "cmds.lead":"These work right now. Type them as they are, or say it your own way.",
@@ -3637,6 +3640,439 @@ if(aboutDiagBtn) aboutDiagBtn.addEventListener("click", async function(){
   try{ r=await window.anjzBrowser.diagSend(); }catch(e){ r=null; }
   if(m) m.textContent = !r ? t("about.diag.fail") : (r.ok ? t("about.diag.sent") : (r.reason==="nobot" ? t("about.diag.nobot") : t("about.diag.fail")));
 });
+
+/* ================= «امتحنّي» ================= */
+var EX = { step: 1, items: [], structure: null, exam: null, answers: {}, startedAt: 0, endsAt: 0, report: null, busy: false };
+
+function exEl(id) { return document.getElementById(id); }
+function exSay(msg, bad) {
+  var el = exEl("exMsg");
+  if (!el) return;
+  el.textContent = String(msg || "");
+  el.style.color = bad ? "#f87171" : "var(--text-soft)";
+}
+function exSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB"; }
+
+function openExam() {
+  var old = document.getElementById("examPanel");
+  if (old) old.remove();
+  var wrap = document.createElement("div");
+  wrap.id = "examPanel";
+  wrap.className = "modal-back";
+  wrap.innerHTML =
+    '<div class="modal" role="dialog" aria-modal="true">' +
+      '<div class="modal-head"><b>امتحنّي</b><button id="examClose" class="icon-btn" type="button" title="إغلاق">×</button></div>' +
+      '<div class="modal-body" id="examBody" style="min-height:220px"></div>' +
+    '</div>';
+  document.body.appendChild(wrap);
+  document.getElementById("examClose").addEventListener("click", function () { wrap.remove(); });
+  wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.remove(); });
+  EX.step = 1;
+  examStep();
+  examLoadFiles();
+}
+
+function examStep() {
+  var body = exEl("examBody");
+  if (!body) return;
+  body.innerHTML = "";
+  var dots = document.createElement("div");
+  dots.style.cssText = "display:flex;gap:6px;justify-content:center;margin-bottom:14px";
+  for (var i = 1; i <= 4; i++) {
+    var d = document.createElement("span");
+    d.style.cssText = "width:22px;height:4px;border-radius:2px;background:" + (i === EX.step ? "var(--accent)" : "var(--line)");
+    dots.appendChild(d);
+  }
+  body.appendChild(dots);
+  if (EX.step === 1) examStep1(body);
+  else if (EX.step === 2) examStep2(body);
+  else if (EX.step === 3) examStep3(body);
+  else examStep4(body);
+}
+
+function exBtn(label, primary, fn) {
+  var b = document.createElement("button");
+  b.type = "button";
+  b.textContent = label;
+  b.style.cssText = "border:1px solid " + (primary ? "var(--accent)" : "var(--line)") + ";background:" + (primary ? "var(--accent)" : "transparent") +
+    ";color:" + (primary ? "#04211c" : "inherit") + ";border-radius:9px;padding:8px 14px;font-family:inherit;font-size:12.5px;cursor:pointer;font-weight:" + (primary ? "700" : "500");
+  b.addEventListener("click", fn);
+  return b;
+}
+
+async function examLoadFiles() {
+  var r = null;
+  try { r = await window.anjzBrowser.examList(); } catch (e) { r = null; }
+  EX.items = (r && r.items) || [];
+  var v = exEl("examVal");
+  if (v) v.textContent = EX.items.length ? String(EX.items.length) : "—";
+  if (EX.step === 1) examStep();
+}
+
+function examStep1(body) {
+  var lead = document.createElement("div");
+  lead.style.cssText = "font-size:12px;color:var(--muted);line-height:1.9;margin-bottom:10px";
+  lead.textContent = "ارفع محاضراتك و٢–٣ امتحانات قديمة لنفس المادة. الملفات بتفضل على جهازك — إحنا مش بنخزّنها ومفيش أرشيف عندنا. نص الملف بيتبعت للموديل وقت التوليد بس.";
+  body.appendChild(lead);
+
+  var row = document.createElement("div");
+  row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px";
+  var lIn = document.createElement("input");
+  lIn.type = "file"; lIn.multiple = true; lIn.hidden = true;
+  lIn.accept = "image/*,application/pdf,.txt,.md";
+  var pIn = document.createElement("input");
+  pIn.type = "file"; pIn.multiple = true; pIn.hidden = true;
+  pIn.accept = "image/*,application/pdf,.txt,.md";
+  row.appendChild(exBtn("ضيف محاضرات", false, function () { lIn.click(); }));
+  row.appendChild(exBtn("ضيف امتحانات قديمة", false, function () { pIn.click(); }));
+  body.appendChild(row);
+  body.appendChild(lIn);
+  body.appendChild(pIn);
+
+  lIn.addEventListener("change", function () { examUpload(lIn.files, "lecture"); lIn.value = ""; });
+  pIn.addEventListener("change", function () { examUpload(pIn.files, "paper"); pIn.value = ""; });
+
+  var list = document.createElement("div");
+  list.style.cssText = "margin:8px 0 12px";
+  var lectures = EX.items.filter(function (x) { return x.kind === "lecture"; });
+  var papers = EX.items.filter(function (x) { return x.kind === "paper"; });
+  function group(title, arr) {
+    var h = document.createElement("div");
+    h.style.cssText = "font-size:12px;opacity:.7;margin:8px 0 4px";
+    h.textContent = title + " (" + arr.length + ")";
+    list.appendChild(h);
+    if (!arr.length) {
+      var e = document.createElement("div");
+      e.style.cssText = "font-size:11.5px;opacity:.55;padding:4px 0";
+      e.textContent = "مفيش حاجة لسه. اضغط الزرار فوق.";
+      list.appendChild(e);
+    }
+    arr.forEach(function (it) {
+      var r2 = document.createElement("div");
+      r2.style.cssText = "display:flex;gap:8px;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:5px 0;font-size:12px";
+      var nm = document.createElement("span");
+      nm.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;gap:6px;align-items:baseline";
+      var nmT = document.createElement("span");
+      nmT.textContent = it.name;
+      nmT.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+      var nmS = document.createElement("bdi");
+      nmS.textContent = exSize(it.size);
+      nmS.style.cssText = "opacity:.55;flex:0 0 auto;font-size:11px";
+      nm.appendChild(nmT); nm.appendChild(nmS);
+      var del = document.createElement("button");
+      del.type = "button"; del.textContent = "×";
+      del.style.cssText = "border:0;background:transparent;color:#f87171;cursor:pointer;font-size:14px";
+      del.addEventListener("click", async function () {
+        try { await window.anjzBrowser.examRemove(it.id); } catch (e) {}
+        examLoadFiles();
+      });
+      r2.appendChild(nm); r2.appendChild(del);
+      list.appendChild(r2);
+    });
+  }
+  group("المحاضرات", lectures);
+  group("الامتحانات القديمة", papers);
+  body.appendChild(list);
+
+  var msg = document.createElement("div");
+  msg.id = "exMsg"; msg.style.cssText = "font-size:12px;color:var(--text-soft);min-height:16px;margin-bottom:8px";
+  body.appendChild(msg);
+
+  var foot = document.createElement("div");
+  foot.style.cssText = "display:flex;justify-content:flex-end;gap:8px";
+  foot.appendChild(exBtn("التالي", true, function () {
+    if (!EX.items.filter(function (x) { return x.kind === "paper"; }).length) { exSay("محتاج امتحان قديم واحد على الأقل عشان أعرف تركيب الامتحان.", true); return; }
+    if (!EX.items.filter(function (x) { return x.kind === "lecture"; }).length) { exSay("محتاج محاضرة واحدة على الأقل.", true); return; }
+    EX.step = 2; examStep();
+  }));
+  body.appendChild(foot);
+}
+
+async function examUpload(files, kind) {
+  var arr = Array.prototype.slice.call(files || []).slice(0, 6);
+  if (!arr.length) return;
+  exSay("بيرفع...");
+  for (var i = 0; i < arr.length; i++) {
+    var f = arr[i];
+    if (f.size > 12 * 1048576) { exSay("الملف " + f.name + " أكبر من ١٢ ميجا — قسّمه أو صوّره بجودة أقل.", true); continue; }
+    try {
+      var data = await new Promise(function (res, rej) {
+        var fr = new FileReader();
+        fr.onload = function () { var r = String(fr.result || ""); res(r.slice(r.indexOf(",") + 1)); };
+        fr.onerror = rej;
+        fr.readAsDataURL(f);
+      });
+      var r2 = await window.anjzBrowser.examAdd({ kind: kind, name: f.name, mime: f.type || "application/octet-stream", data: data });
+      if (r2 && r2.ok === false) {
+        var why = r2.error === "big" ? "أكبر من المسموح" : r2.error === "too-many" ? "وصلت لحد الملفات (١٢)" : "الملف مش مقروء";
+        exSay(f.name + ": " + why, true);
+      }
+    } catch (e) { exSay(f.name + ": مقدرتش أقراه", true); }
+  }
+  exSay("خلص.");
+  examLoadFiles();
+}
+
+function examStep2(body) {
+  var lead = document.createElement("div");
+  lead.style.cssText = "font-size:12px;color:var(--muted);line-height:1.9;margin-bottom:10px";
+  lead.textContent = "التركيب بيتحسب من امتحاناتك القديمة: كام سؤال من كل موضوع، وأنهي نوع، وطول الامتحان.";
+  body.appendChild(lead);
+  var msg = document.createElement("div");
+  msg.id = "exMsg"; msg.style.cssText = "font-size:12px;color:var(--text-soft);min-height:16px;margin-bottom:8px";
+  body.appendChild(msg);
+  var out = document.createElement("div");
+  out.id = "exStruct";
+  body.appendChild(out);
+  var foot = document.createElement("div");
+  foot.style.cssText = "display:flex;justify-content:space-between;gap:8px;margin-top:10px";
+  foot.appendChild(exBtn("رجوع", false, function () { EX.step = 1; examStep(); }));
+
+  if (EX.structure) examPaintStructure(out);
+  var calc = exBtn("احسب التركيب", !EX.structure, async function () {
+    exSay("بيقرا الامتحانات القديمة...");
+    var r = null;
+    try { r = await window.anjzBrowser.examStructure(); } catch (e) { r = null; }
+    if (!r || !r.ok) {
+      exSay(!r ? "الفشل" : (r.error === "no-key" ? "محتاج مفتاح المساعد الأول — ⋮ ← مفتاح المساعد." : r.error === "no-papers" ? "محتاج امتحان قديم واحد على الأقل." : ("مقدرتش أحسب التركيب: " + r.error)), true);
+      return;
+    }
+    EX.structure = r.structure;
+    exSay("تمام — ده تركيب امتحانك.");
+    examStep();
+  });
+  foot.appendChild(calc);
+  if (EX.structure) foot.appendChild(exBtn("ابدأ الامتحان", true, async function () {
+    var c = Number((exEl("exCount") || {}).value || 0) || Number(EX.structure.totalQuestions) || 20;
+    var m = Number((exEl("exMin") || {}).value || 0) || Number(EX.structure.durationMin) || 60;
+    exSay("بيبني الامتحان...");
+    var r = null;
+    try { r = await window.anjzBrowser.examGenerate({ structure: EX.structure, count: c, minutes: m }); } catch (e) { r = null; }
+    if (!r || !r.ok) {
+      exSay(!r ? "الفشل" : (r.error === "no-key" ? "محتاج مفتاح المساعد الأول." : r.error === "no-lectures" ? "محتاج محاضرة واحدة على الأقل." : ("مقدرتش أبني الامتحان: " + r.error)), true);
+      return;
+    }
+    EX.exam = r.exam; EX.answers = {}; EX.report = null;
+    EX.startedAt = Date.now();
+    EX.endsAt = Date.now() + (Number(r.exam.minutes) || 60) * 60000;
+    EX.step = 3; examStep();
+  }));
+  body.appendChild(foot);
+}
+
+function examPaintStructure(box) {
+  box.innerHTML = "";
+  var st = EX.structure || {};
+  var tbl = document.createElement("div");
+  tbl.style.cssText = "border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:10px";
+  var head = document.createElement("div");
+  head.style.cssText = "display:flex;justify-content:space-between;padding:7px 10px;background:rgba(255,255,255,.03);font-size:11.5px;opacity:.75";
+  head.textContent = "الموضوع · عدد الأسئلة · النوع";
+  tbl.appendChild(head);
+  (st.topics || []).forEach(function (t) {
+    var r = document.createElement("div");
+    r.style.cssText = "display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-top:1px solid var(--line);font-size:12px";
+    var a = document.createElement("span");
+    a.textContent = String(t.name || "—");
+    a.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    var b = document.createElement("b");
+    b.textContent = String(t.count || 0) + " · " + (Array.isArray(t.types) ? t.types.join(" / ") : "—");
+    b.style.cssText = "font-weight:500;opacity:.8;flex:0 0 auto";
+    r.appendChild(a); r.appendChild(b);
+    tbl.appendChild(r);
+  });
+  box.appendChild(tbl);
+  var row = document.createElement("div");
+  row.style.cssText = "display:flex;gap:8px;align-items:center;font-size:12px";
+  var l1 = document.createElement("span"); l1.textContent = "عدد الأسئلة"; l1.style.opacity = ".7";
+  var i1 = document.createElement("input");
+  i1.id = "exCount"; i1.type = "number"; i1.min = "5"; i1.max = "60";
+  i1.value = String(st.totalQuestions || 20);
+  i1.style.cssText = "width:70px;height:32px;background:var(--input);border:1px solid var(--line);border-radius:8px;color:var(--text);text-align:center;font-family:inherit";
+  var l2 = document.createElement("span"); l2.textContent = "المدة (دقيقة)"; l2.style.opacity = ".7";
+  var i2 = document.createElement("input");
+  i2.id = "exMin"; i2.type = "number"; i2.min = "5"; i2.max = "240";
+  i2.value = String(st.durationMin || 60);
+  i2.style.cssText = i1.style.cssText;
+  row.appendChild(l1); row.appendChild(i1); row.appendChild(l2); row.appendChild(i2);
+  box.appendChild(row);
+}
+
+var exTimer = null;
+function examStep3(body) {
+  if (exTimer) { clearInterval(exTimer); exTimer = null; }
+  var exam = EX.exam;
+  if (!exam) { EX.step = 2; examStep(); return; }
+  var top = document.createElement("div");
+  top.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:10px";
+  var clock = document.createElement("b");
+  clock.id = "exClock";
+  clock.style.cssText = "font-size:15px;color:var(--accent);direction:ltr";
+  var info = document.createElement("span");
+  info.style.cssText = "font-size:11.5px;opacity:.7";
+  info.textContent = exam.questions.length + " سؤال · " + exam.minutes + " دقيقة";
+  top.appendChild(info); top.appendChild(clock);
+  body.appendChild(top);
+
+  var msg = document.createElement("div");
+  msg.id = "exMsg"; msg.style.cssText = "font-size:12px;color:var(--text-soft);min-height:16px;margin-bottom:6px";
+  body.appendChild(msg);
+  if (exam.note) {
+    var nt = document.createElement("div");
+    nt.style.cssText = "font-size:11.5px;color:var(--accent);margin-bottom:8px";
+    nt.textContent = "ملاحظة: " + exam.note;
+    body.appendChild(nt);
+  }
+
+  var list = document.createElement("div");
+  list.style.cssText = "max-height:46vh;overflow-y:auto;padding-inline-end:4px";
+  exam.questions.forEach(function (q) {
+    var card = document.createElement("div");
+    card.style.cssText = "border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:8px";
+    var h = document.createElement("div");
+    h.style.cssText = "font-size:12.5px;font-weight:600;margin-bottom:6px";
+    h.textContent = q.n + ". " + q.q;
+    card.appendChild(h);
+    if (q.type === "mcq") {
+      (q.choices || []).forEach(function (c, i) {
+        var lab = document.createElement("label");
+        lab.style.cssText = "display:flex;gap:8px;align-items:flex-start;font-size:12px;padding:3px 0;cursor:pointer";
+        var r = document.createElement("input");
+        r.type = "radio"; r.name = "exq" + q.n;
+        r.addEventListener("change", function () { EX.answers[String(q.n)] = i; });
+        var sp = document.createElement("span");
+        sp.textContent = c;
+        lab.appendChild(r); lab.appendChild(sp);
+        card.appendChild(lab);
+      });
+    } else if (q.type === "truefalse") {
+      var row = document.createElement("div");
+      row.style.cssText = "display:flex;gap:8px";
+      [["صح", "true"], ["غلط", "false"]].forEach(function (pair) {
+        var b = document.createElement("button");
+        b.type = "button"; b.textContent = pair[0];
+        b.style.cssText = "border:1px solid var(--line);background:transparent;color:inherit;border-radius:8px;padding:5px 12px;font-size:12px;cursor:pointer";
+        b.addEventListener("click", function () {
+          EX.answers[String(q.n)] = pair[1];
+          Array.prototype.forEach.call(row.children, function (x) { x.style.borderColor = "var(--line)"; x.style.color = "inherit"; });
+          b.style.borderColor = "var(--accent)"; b.style.color = "var(--accent)";
+        });
+        row.appendChild(b);
+      });
+      card.appendChild(row);
+    } else {
+      var ta = document.createElement("textarea");
+      ta.rows = 2;
+      ta.dir = "auto";
+      ta.style.cssText = "width:100%;box-sizing:border-box;background:var(--input);border:1px solid var(--line);border-radius:8px;padding:7px;color:var(--text);font-family:inherit;font-size:12px;outline:none";
+      ta.addEventListener("input", function () { EX.answers[String(q.n)] = ta.value; });
+      card.appendChild(ta);
+    }
+    list.appendChild(card);
+  });
+  body.appendChild(list);
+
+  var foot = document.createElement("div");
+  foot.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin-top:10px";
+  foot.appendChild(exBtn("سلّم الامتحان", true, function () { examSubmit(); }));
+  body.appendChild(foot);
+
+  function tick() {
+    var left = Math.max(0, EX.endsAt - Date.now());
+    var m = Math.floor(left / 60000), sec = Math.floor((left % 60000) / 1000);
+    var el = exEl("exClock");
+    if (el) el.textContent = ("0" + m).slice(-2) + ":" + ("0" + sec).slice(-2);
+    if (left <= 0) { clearInterval(exTimer); exTimer = null; examSubmit(); }
+  }
+  tick();
+  exTimer = setInterval(tick, 1000);
+}
+
+async function examSubmit() {
+  if (exTimer) { clearInterval(exTimer); exTimer = null; }
+  exSay("بيصحح...");
+  var r = null;
+  try { r = await window.anjzBrowser.examGrade({ exam: EX.exam, answers: EX.answers }); } catch (e) { r = null; }
+  if (!r || !r.ok) { exSay("مقدرتش أصحح. جرّب تاني.", true); return; }
+  EX.report = r;
+  EX.step = 4;
+  examStep();
+}
+
+function examStep4(body) {
+  var rep = EX.report;
+  if (!rep) { EX.step = 3; examStep(); return; }
+  var head = document.createElement("div");
+  head.style.cssText = "text-align:center;margin-bottom:10px";
+  head.innerHTML = '<div style="font-size:26px;font-weight:800;color:var(--accent)">' + rep.percent + '%</div>' +
+    '<div style="font-size:12px;opacity:.7">' + rep.graded + ' صح من ' + rep.total + '</div>';
+  body.appendChild(head);
+
+  var msg = document.createElement("div");
+  msg.id = "exMsg"; msg.style.cssText = "font-size:12px;color:var(--text-soft);min-height:16px;margin-bottom:6px";
+  body.appendChild(msg);
+
+  var list = document.createElement("div");
+  list.style.cssText = "max-height:44vh;overflow-y:auto";
+  rep.rows.forEach(function (r) {
+    var card = document.createElement("div");
+    card.style.cssText = "border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:7px;border-inline-start:3px solid " + (r.ok ? "#12b886" : "#f87171");
+    var q = document.createElement("div");
+    q.style.cssText = "font-size:12px;font-weight:600;margin-bottom:4px";
+    q.textContent = r.n + ". " + r.q;
+    card.appendChild(q);
+    var line = document.createElement("div");
+    line.style.cssText = "font-size:11.5px;opacity:.8;line-height:1.8";
+    function tf(v) { return v === "true" ? "صح" : (v === "false" ? "غلط" : v); }
+    line.textContent = "إجابتك: " + (tf(r.got) || "—") + (r.ok === false ? "  ·  الصح: " + tf(r.want || "—") : "");
+    card.appendChild(line);
+    if (r.source && (r.source.lecture || r.source.page)) {
+      var src = document.createElement("div");
+      src.style.cssText = "font-size:11px;color:var(--accent);margin-top:3px";
+      src.textContent = "من: " + (r.source.lecture || "محاضرة") + (r.source.page ? " · صفحة " + r.source.page : "");
+      card.appendChild(src);
+    }
+    if (r.note) {
+      var nt = document.createElement("div");
+      nt.style.cssText = "font-size:11px;opacity:.65;margin-top:3px";
+      nt.textContent = r.note;
+      card.appendChild(nt);
+    }
+    list.appendChild(card);
+  });
+  body.appendChild(list);
+
+  var foot = document.createElement("div");
+  foot.style.cssText = "display:flex;justify-content:space-between;gap:8px;margin-top:10px";
+  foot.appendChild(exBtn("امتحان جديد", false, function () { EX.exam = null; EX.report = null; EX.step = 2; examStep(); }));
+  foot.appendChild(exBtn("حمّل التقرير", true, examDownload));
+  body.appendChild(foot);
+}
+
+async function examDownload() {
+  var rep = EX.report;
+  if (!rep) return;
+  var lines = ["تقرير امتحان ANJZ", "النتيجة: " + rep.percent + "% (" + rep.graded + " من " + rep.total + ")", ""];
+  rep.rows.forEach(function (r) {
+    lines.push(r.n + ". " + r.q);
+    lines.push("   إجابتك: " + (r.got || "—") + (r.ok === false ? " | الصح: " + (r.want || "—") : ""));
+    if (r.source && (r.source.lecture || r.source.page)) lines.push("   من: " + (r.source.lecture || "محاضرة") + (r.source.page ? " صفحة " + r.source.page : ""));
+    lines.push("");
+  });
+  var text = lines.join("\n");
+  try {
+    var st = await window.anjzBrowser.examStamp();
+    if (st && st.stamp) text = text.replace(/\s+$/, "") + "\n\n" + st.stamp;
+  } catch (e) {}
+  var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "anjz-exam.txt";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+var examBtnEl = document.getElementById("examBtn");
+if (examBtnEl) examBtnEl.addEventListener("click", function () { closeMore(); openExam(); });
 
 /* قائمة الأوامر — كل سطر هنا أمر شغال فعلًا في البرنامج */
 var CMD_LIST=[
