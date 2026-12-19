@@ -1,2 +1,5 @@
 # anjz
-ANJZ desktop app — auto-update source (main.js, preload.js, index.html, version.json)
+
+ANJZ — برنامج مملوك. © 2026 Abdulrhman Salem. كل الحقوق محفوظة. راجع `LICENSE` و`NOTICE.md`.
+
+https://github.com/abdulrhmansalem87-bot/anjz
