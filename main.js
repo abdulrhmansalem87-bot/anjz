@@ -1369,6 +1369,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
+const BUILD = 23;
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
 
@@ -1446,12 +1447,12 @@ function applyStagedUpdate() {
 
 async function checkForUpdate() {
   try {
-    const applied = readApplied();
     const raw = await fetchText(UPDATE_BASE + "version.json?t=" + Date.now());
     const meta = JSON.parse(raw);
-    if (!meta || !meta.version) return;
-    if (!applied) { writeApplied(meta.version); return; }
-    if (applied.version === meta.version) return;
+    const remote = Number(meta && meta.version);
+    if (!remote || !isFinite(remote)) return;
+    if (remote <= BUILD) return;
+
     const dir = updateDir();
     fs.mkdirSync(dir, { recursive: true });
     for (const name of UPDATE_NAMES) {
@@ -1459,8 +1460,8 @@ async function checkForUpdate() {
       if (!body || body.length < 500) throw new Error("bad " + name);
       fs.writeFileSync(path.join(dir, name), body);
     }
-    fs.writeFileSync(path.join(dir, "ready.json"), JSON.stringify({ version: meta.version, at: Date.now() }));
-    if (win && !win.isDestroyed()) win.webContents.send("update:ready", meta);
+    fs.writeFileSync(path.join(dir, "ready.json"), JSON.stringify({ version: remote, from: BUILD, at: Date.now() }));
+    if (win && !win.isDestroyed()) win.webContents.send("update:ready", { version: remote });
   } catch (e) {}
 }
 
@@ -2677,7 +2678,7 @@ ipcMain.handle("ai:web-ask", async (event, payload) => {
   }
 });
 
-app.whenReady().then(() => { applyStagedUpdate(); loadTasks(); startTaskTimer(); setTimeout(() => { try { startTg(); } catch (e) {} }, 1800); });
+app.whenReady().then(() => { applyStagedUpdate(); loadTasks(); startTaskTimer(); setTimeout(() => { try { startTg(); } catch (e) {} }, 1800); setTimeout(() => { try { checkForUpdate(); } catch (e) {} }, 12000); });
 
 app.whenReady().then(() => {
   loadWorkspaces();
