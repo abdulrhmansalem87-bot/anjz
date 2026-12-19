@@ -1,3 +1,4 @@
+<!-- © 2026 Abdulrhman Salem — ANJZ. All rights reserved. Unauthorized copying prohibited. -->
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -409,6 +410,17 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 .rec-send{width:34px;height:34px;border-radius:50%;border:0;background:#3b82f6;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;transition:opacity .2s}
 .rec-send[disabled]{opacity:.35;cursor:default}
 #recBtn{flex:none}
+/* ===== سطر نتيجة الأمر + شريط التأكيد ===== */
+#cmdLine{padding:5px 14px;font-size:12.5px;background:var(--chrome);border-bottom:1px solid var(--line);color:var(--accent);display:flex;gap:8px;align-items:center}
+#cmdLine.bad{color:#f2545b}
+#cmdConfirm{padding:6px 14px;font-size:12.5px;background:rgba(245,196,81,.10);border-bottom:1px solid rgba(245,196,81,.35);color:var(--text);display:flex;gap:10px;align-items:center}
+#cmdConfirm span{flex:1}
+#cmdConfirm button{border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);font-family:inherit;font-size:12px;padding:5px 12px;cursor:pointer}
+#cmdConfirm button#cmdYes{background:var(--accent);color:#04211c;border:0;font-weight:700}
+.tab-log{font-size:11.5px;color:var(--text-soft);border-bottom:1px solid var(--line);padding:6px 0;line-height:1.6}
+.tab-log b{color:var(--text)}
+.tab-log .ok{color:var(--accent)}
+.tab-log .no{color:#f2545b}
 </style>
 </head>
 <body>
@@ -512,6 +524,12 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
   <button id="extBtn" type="button" title="الإضافات — ضيف إضافة كروم من فولدر">الإضافات<span class="m-val" id="extCount">0</span></button>
   <button id="togglePanel" type="button" title="المساعد (Ctrl+Shift+A)" data-i18n="nav.assistant">المساعد</button>
 </nav>
+<div id="cmdLine" hidden></div>
+<div id="cmdConfirm" hidden>
+  <span id="cmdConfirmText"></span>
+  <button id="cmdYes" type="button">تنفيذ</button>
+  <button id="cmdNo" type="button">إلغاء</button>
+</div>
 
 <div id="capsule">
   <button id="capBtn" type="button" title="اضغط للتفاصيل">
@@ -876,7 +894,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
     <div class="modal-body">
       <div class="modal-ver"><span id="aboutVer">0.1.0</span><span data-i18n="about.date">١٩ ديسمبر ٢٠٢٦</span></div>
       <div style="margin:6px 0 10px;padding:7px 10px;border:1px solid var(--accent);border-radius:8px;font-size:12px;color:var(--accent)">
-        الإصدار الحالي: <b id="aboutBuild">build 70</b> · ١٩ ديسمبر ٢٠٢٦
+        الإصدار الحالي: <b id="aboutBuild">build 71</b> · ١٩ ديسمبر ٢٠٢٦
       </div>
       <div class="v-count" style="text-align:start">اللي بيطلع من جهازك تلاتة بس: سؤالك للمساعد · فحص التحديث · بوت تليجرام لو ربطته.</div>
       <p class="v-note">وكمان: نتيجة أوامر الوكيل تروح على ريبو جيتهاب بتاعك — بس لو انت ضبطت التوكن بنفسك.</p>
@@ -958,6 +976,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
     <div class="as-tabs">
       <button id="asTabChat" class="as-tab on" type="button">المساعد</button>
       <button id="asTabBank" class="as-tab" type="button">بنك الإجابات<span class="m-val" id="bankBadge" hidden>!</span></button>
+      <button id="asTabLog" class="as-tab" type="button">السجل</button>
     </div>
     <div id="asChatPane">
     <p class="as-note" data-i18n="as.note">اقرأ الصفحة الأول، وبعدها اسأل. المساعد بيشتغل بمفتاحك المجاني — من ⋮ ← مفتاح المساعد.</p>
@@ -981,6 +1000,11 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
         <button id="chatSend" type="button" data-i18n="as.send">إرسال</button>
       </div>
     </div>
+    </div>
+    <div id="asLogPane" hidden>
+      <p class="as-note">كل أمر اتنفّذ أو اترفض، بالوقت والنتيجة. السجل ده على جهازك بس.</p>
+      <div id="cmdLogList"></div>
+      <button id="cmdLogRefresh" type="button">تحديث</button>
     </div>
     <div id="asBankPane" hidden>
       <p class="as-note">الردود بتتكتب من البنك ده بس. أي حاجة مش موجودة هنا، أنجاز مش هيرد عليها — هيعلّمها «محتاج إجابة» وتظهر تحت.</p>
@@ -3516,15 +3540,21 @@ async function bankAddNew(){
 function bankTab(which){
   var chat = document.getElementById("asChatPane");
   var bank = document.getElementById("asBankPane");
+  var log = document.getElementById("asLogPane");
   var tc = document.getElementById("asTabChat");
   var tb = document.getElementById("asTabBank");
+  var tl = document.getElementById("asTabLog");
   if (!chat || !bank) return;
   var onBank = which === "bank";
-  chat.hidden = onBank;
+  var onLog = which === "log";
+  chat.hidden = onBank || onLog;
   bank.hidden = !onBank;
-  if (tc) tc.className = "as-tab" + (onBank ? "" : " on");
+  if (log) log.hidden = !onLog;
+  if (tc) tc.className = "as-tab" + ((onBank || onLog) ? "" : " on");
   if (tb) tb.className = "as-tab" + (onBank ? " on" : "");
+  if (tl) tl.className = "as-tab" + (onLog ? " on" : "");
   if (onBank) bankLoad();
+  if (onLog) cmdLogLoad();
 }
 
 document.addEventListener("DOMContentLoaded", function(){
@@ -3815,21 +3845,101 @@ document.addEventListener("DOMContentLoaded", function(){
 });
 
 
-/* ================= الأوامر: التأكيد قبل الخطر (هيكل ٦٩) ================= */
-async function anjzRunCommand(name, args, ctx){
-  var a = bankApi();
-  if (!a.cmdList || !a.cmdRun) return { ok: false, error: "no-bridge" };
-  var list = await a.cmdList();
-  var spec = (list && list.allowed || []).filter(function(x){ return x.name === name; })[0];
-  if (!spec) return { ok: false, error: "not-allowed" };
-  var confirmed = false;
-  if (spec.risky) {
-    confirmed = window.confirm("أنفّذ «" + name + "»؟\n" + (spec.note || ""));
-    if (!confirmed) return { ok: false, error: "cancelled" };
-  }
-  return a.cmdRun({ name: name, args: args || {}, confirmed: confirmed, workspaceId: (ctx && ctx.workspaceId) || bankCurWs(), tabId: ctx && ctx.tabId });
+/* ================= أوامر المتصفح (٧١) ================= */
+var pendingCmdToken = null;
+
+function cmdEl(id){ return document.getElementById(id); }
+
+function showCmdLine(text, bad){
+  var el = cmdEl("cmdLine");
+  if (!el) return;
+  if (!text) { el.hidden = true; el.textContent = ""; return; }
+  el.hidden = false;
+  el.className = bad ? "bad" : "";
+  el.textContent = (bad ? "✕ " : "✓ ") + text;
+  clearTimeout(showCmdLine._t);
+  showCmdLine._t = setTimeout(function(){ el.hidden = true; }, 9000);
 }
 
+function showCmdConfirm(text, token){
+  pendingCmdToken = token;
+  var bar = cmdEl("cmdConfirm");
+  if (!bar) return;
+  cmdEl("cmdConfirmText").textContent = text;
+  bar.hidden = false;
+}
+
+function hideCmdConfirm(){
+  pendingCmdToken = null;
+  var bar = cmdEl("cmdConfirm");
+  if (bar) bar.hidden = true;
+}
+
+async function cmdAskText(text){
+  var a = bankApi();
+  if (!a.cmdAsk) return { ok: false, kind: "error", line: "الجسر مش متحدّث." };
+  var r = await a.cmdAsk({ text: text });
+  if (!r) return { ok: false, kind: "error", line: "مفيش رد" };
+  if (r.kind === "confirm") { showCmdConfirm(r.line, r.token); return r; }
+  if (r.kind === "done") { showCmdLine(r.line, !r.ok); return r; }
+  if (r.kind === "error") { showCmdLine(r.line, true); return r; }
+  return r;
+}
+
+async function cmdLogLoad(){
+  var a = bankApi();
+  if (!a.cmdList) return;
+  var r = await a.cmdList();
+  var box = cmdEl("cmdLogList");
+  if (!box) return;
+  box.innerHTML = "";
+  var rows = (r && r.audit) || [];
+  if (!rows.length) {
+    var e = document.createElement("div");
+    e.className = "as-info";
+    e.textContent = "مفيش أوامر لسه.";
+    box.appendChild(e);
+    return;
+  }
+  rows.forEach(function(x){
+    var d = document.createElement("div");
+    d.className = "tab-log";
+    var t = new Date(x.at || Date.now());
+    var hh = ("0" + t.getHours()).slice(-2) + ":" + ("0" + t.getMinutes()).slice(-2) + ":" + ("0" + t.getSeconds()).slice(-2);
+    var head = document.createElement("b");
+    head.textContent = (x.ok ? "✓ " : "✕ ") + String(x.cmd || "");
+    head.className = x.ok ? "ok" : "no";
+    d.appendChild(head);
+    d.appendChild(document.createTextNode(" · " + hh + (x.target ? " · عنصر " + x.target : "")));
+    var line = document.createElement("div");
+    line.textContent = String(x.result || x.error || "");
+    d.appendChild(line);
+    box.appendChild(d);
+  });
+}
+
+document.addEventListener("DOMContentLoaded", function(){
+  var yes = cmdEl("cmdYes");
+  if (yes) yes.addEventListener("click", async function(){
+    var token = pendingCmdToken;
+    hideCmdConfirm();
+    if (!token) return;
+    var r = await bankApi().cmdConfirm({ token: token });
+    showCmdLine(r && r.line ? r.line : "تم", !(r && r.ok));
+    cmdLogLoad();
+  });
+  var no = cmdEl("cmdNo");
+  if (no) no.addEventListener("click", async function(){
+    var token = pendingCmdToken;
+    hideCmdConfirm();
+    if (token) { try { await bankApi().cmdCancel(token); } catch (e) {} }
+    showCmdLine("لغيت الأمر", true);
+  });
+  var tl = cmdEl("asTabLog");
+  if (tl) tl.addEventListener("click", function(){ bankTab("log"); });
+  var rf = cmdEl("cmdLogRefresh");
+  if (rf) rf.addEventListener("click", cmdLogLoad);
+});
 
 /* ================= شريط تسجيل الصوت (شكل تليجرام) ================= */
 var rec = { stream:null, mr:null, chunks:[], ac:null, analyser:null, data:null, raf:0,
@@ -4068,8 +4178,14 @@ document.addEventListener("DOMContentLoaded", function(){
   var rs = recEl("recSend");
   if (rs) rs.addEventListener("click", async function(){
     var text = await recFinish();
+    if (!text) return;
+    var r = null;
+    try { r = await cmdAskText(text); } catch (e) { r = null; }
+    if (r && (r.kind === "done" || r.kind === "confirm" || r.kind === "error")) { cmdLogLoad(); return; }
+    /* مش أمر على المتصفح → سؤال عادي للمساعد */
     var ci = document.getElementById("chatInput");
-    if (ci && text) { ci.value = (ci.value ? ci.value + " " : "") + text; ci.focus(); }
+    if (ci) { ci.value = (ci.value ? ci.value + " " : "") + text; ci.focus(); }
+    try { askAI(); } catch (e) {}
   });
   window.addEventListener("resize", function(){ if (rec.stream) recDraw(); });
 });

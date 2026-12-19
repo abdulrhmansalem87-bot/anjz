@@ -1,3 +1,4 @@
+/* © 2026 Abdulrhman Salem — ANJZ. All rights reserved. Unauthorized copying prohibited. */
 const { app, BrowserWindow, WebContentsView, ipcMain, Menu, nativeTheme, shell, dialog, session, clipboard, safeStorage } = require("electron");
 const crypto = require("crypto");
 const path = require("path");
@@ -1602,7 +1603,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 70;
+const BUILD = 71;
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
 
@@ -3051,46 +3052,276 @@ ipcMain.handle("invite:get", () => {
 });
 
 
-/* ================= وحدة الأوامر (هيكل ٦٩ — مش متوصلة بالشات ولا بالصوت) ================= */
+/* ================= أوامر المتصفح (٧١) ================= */
 const ALLOWED = {
-  open_url:     { risky: false, args: ["url"],  note: "افتح لينك في التاب الحالي" },
-  switch_tab:   { risky: false, args: ["id"],   note: "بدّل لتاب موجود" },
-  close_tab:    { risky: true,  args: ["id"],   note: "اقفل تاب — محتاج تأكيد" },
-  scroll:       { risky: false, args: ["dy"],   note: "انزل أو اطلع في الصفحة" },
-  click:        { risky: false, args: ["ref"],  note: "اضغط عنصر في الصفحة" },
-  type:         { risky: false, args: ["ref", "text"], note: "اكتب في خانة" },
-  hide_element: { risky: true,  args: ["ref"],  note: "خبّي عنصر — محتاج تأكيد" },
-  read_page:    { risky: false, args: [],       note: "اقرا نص الصفحة الحالية" }
+  open_url:     { risky: false, args: ["url"],    note: "افتح لينك" },
+  switch_tab:   { risky: false, args: ["id"],     note: "بدّل تاب" },
+  scroll:       { risky: false, args: ["dy"],     note: "انزل أو اطلع" },
+  read_page:    { risky: false, args: [],         note: "اقرا الصفحة" },
+  hide_element: { risky: true,  args: ["target"], note: "خبّي عنصر" },
+  click:        { risky: true,  args: ["target"], note: "اضغط عنصر" },
+  type:         { risky: true,  args: ["target", "text"], note: "اكتب في خانة" }
 };
+const DANGER_WORDS = /(شراء|اشتري|دفع|ادفع|اشتراك|اشترك|حذف|امسح|إرسال|ارسل|تحويل|حوّل|تأكيد الطلب|اطلب|buy|pay|purchase|subscribe|delete|remove|send|transfer|checkout|confirm)/i;
 const cmdAuditLog = [];
+let pendingCmd = null;
+
 function auditPush(rec) {
   cmdAuditLog.unshift(rec);
   if (cmdAuditLog.length > 500) cmdAuditLog.length = 500;
   return rec;
 }
-function runCommand(name, args, ctx) {
-  const spec = ALLOWED[String(name || "")];
-  const c = ctx || {};
-  const base = {
-    cmd: String(name || ""),
-    workspaceId: String(c.workspaceId || activeWorkspaceId || ""),
-    tabId: c.tabId == null ? activeTabId : c.tabId,
-    at: Date.now()
-  };
-  if (!spec) {
-    return auditPush(Object.assign(base, { ok: false, error: "not-allowed", result: "مرفوض: أمر مش في الجدول" }));
+
+/* --- خريطة الصفحة: بتشتغل جوه التاب --- */
+function pageMapFn(limit) {
+  const cap = limit || 150;
+  const sel = "a,button,input,select,textarea,[role=button],[onclick]";
+  const nodes = document.querySelectorAll(sel);
+  const found = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const el = nodes[i];
+    let r;
+    try { r = el.getBoundingClientRect(); } catch (e) { continue; }
+    if (!r || !r.width || !r.height) continue;
+    const st = getComputedStyle(el);
+    if (!st || st.display === "none" || st.visibility === "hidden" || st.pointerEvents === "none") continue;
+    try {
+      if (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    } catch (e) {}
+    if (Number(st.opacity) === 0) continue;
+    const tag = el.tagName.toLowerCase();
+    const isPw = tag === "input" && String(el.type || "").toLowerCase() === "password";
+    let txt = String(el.innerText || el.value || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.title || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (isPw) txt = "(خانة باسورد)";
+    found.push({
+      el: el,
+      y: Math.round(r.top + window.scrollY),
+      rec: {
+        tag: tag,
+        text: txt,
+        ph: String(el.getAttribute("placeholder") || "").slice(0, 40),
+        aria: String(el.getAttribute("aria-label") || "").slice(0, 40),
+        type: tag === "input" ? String(el.type || "text") : "",
+        pw: isPw ? 1 : 0
+      }
+    });
+    if (found.length >= cap * 2) break;
   }
-  for (const a of spec.args) {
-    if (args == null || args[a] === undefined || args[a] === null || String(args[a]) === "") {
-      return auditPush(Object.assign(base, { ok: false, error: "bad-args", result: "ناقص: " + a }));
-    }
+  found.sort(function (a, b) { return a.y - b.y; });
+  const store = [];
+  const out = [];
+  for (let i = 0; i < found.length && out.length < cap; i++) {
+    const rec = found[i].rec;
+    rec.n = out.length + 1;
+    store.push(found[i].el);
+    out.push(rec);
   }
-  if (spec.risky && !c.confirmed) {
-    return auditPush(Object.assign(base, { ok: false, error: "need-confirm", result: "محتاج تأكيد المستخدم" }));
-  }
-  /* التنفيذ الفعلي في ٧٠ — ٦٩ بيسجّل ويجهّز بس */
-  return auditPush(Object.assign(base, { ok: true, risky: !!spec.risky, executed: false, result: "مسجّل — التنفيذ في ٧٠" }));
+  window.__anjzMap = store;
+  return out;
 }
+
+function cmdClickFn(n) {
+  const el = (window.__anjzMap || [])[n - 1];
+  if (!el) return { ok: false, error: "gone" };
+  const txt = String(el.innerText || el.value || "").replace(/\s+/g, " ").trim().slice(0, 60);
+  try { el.scrollIntoView({ block: "center" }); } catch (e) {}
+  try { el.click(); } catch (e) { return { ok: false, error: "click-failed" }; }
+  return { ok: true, text: txt };
+}
+
+function cmdHideFn(n) {
+  const el = (window.__anjzMap || [])[n - 1];
+  if (!el) return { ok: false, error: "gone" };
+  const txt = String(el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 60);
+  /* نخبي أصغر حاوية حوالين العنصر — مش الصفحة كلها */
+  let box = el;
+  let node = el;
+  for (let up = 0; up < 3; up++) {
+    node = node.parentElement;
+    if (!node || node === document.body || node === document.documentElement) break;
+    const len = String(node.innerText || "").length;
+    if (len > 0 && len <= 300) box = node; else break;
+  }
+  box.style.setProperty("display", "none", "important");
+  return { ok: true, text: txt, hidBox: box === el ? "self" : box.tagName.toLowerCase() };
+}
+
+function cmdTypeFn(arg) {
+  const el = (window.__anjzMap || [])[arg.n - 1];
+  if (!el) return { ok: false, error: "gone" };
+  if (String(el.type || "").toLowerCase() === "password") return { ok: false, error: "password" };
+  try { el.focus(); } catch (e) {}
+  el.value = String(arg.text || "");
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+  return { ok: true, text: String(arg.text || "").slice(0, 60) };
+}
+
+function cmdScrollFn(dy) {
+  window.scrollBy({ top: Number(dy) || 600, behavior: "smooth" });
+  return { ok: true, y: Math.round(window.scrollY) };
+}
+
+function cmdReadFn() {
+  const t = document.body ? String(document.body.innerText || "") : "";
+  return { ok: true, title: String(document.title || ""), text: t.replace(/\n{3,}/g, "\n\n").slice(0, 4000) };
+}
+
+function tabWC(tabId) {
+  const t = tabs.find(x => x.id === (tabId || activeTabId));
+  if (!t || !t.view) return null;
+  const wc = t.view.webContents;
+  return (wc && !wc.isDestroyed()) ? wc : null;
+}
+async function runIn(wc, fn, arg) {
+  if (!wc) throw new Error("no-tab");
+  return await wc.executeJavaScript("(" + fn.toString() + ")(" + JSON.stringify(arg === undefined ? null : arg) + ")", true);
+}
+
+async function buildPageMap(tabId) {
+  const wc = tabWC(tabId);
+  if (!wc) return { ok: false, error: "no-tab", map: [] };
+  try {
+    const map = await runIn(wc, pageMapFn, 150);
+    return { ok: true, map: Array.isArray(map) ? map : [], tabId: tabId || activeTabId };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e), map: [] };
+  }
+}
+
+function cmdPrompt(userText, map) {
+  const lines = map.map(x => x.n + ") " + x.tag + (x.type ? "[" + x.type + "]" : "") + " — " + (x.text || x.ph || x.aria || "(بدون نص)"));
+  return [
+    "انت راوتر أوامر جوه متصفح. عندك كلام المستخدم وخريطة العناصر الظاهرة في الصفحة.",
+    "اختار أمر واحد بس من دول: open_url · switch_tab · scroll · read_page · hide_element · click · type",
+    "ارجع JSON بس من غير أي كلام ولا شرح:",
+    '{"cmd":"hide_element","target":12,"url":"","text":"","dy":0,"why":"سبب قصير"}',
+    "قواعد:",
+    "- target = رقم العنصر من الخريطة. متخترعش رقم مش موجود.",
+    "- open_url: حط اللينك في url (http/https بس).",
+    "- type: حط النص في text، والعنصر لازم يكون input/textarea.",
+    "- scroll: dy بالسالب لفوق، بالموجب لتحت (مثال 700).",
+    "- read_page: من غير target.",
+    "- لو الكلام مش أمر على المتصفح (سؤال أو محادثة)، ارجع: {\"cmd\":\"none\"}",
+    "",
+    "خريطة الصفحة:",
+    lines.join("\n") || "(مفيش عناصر ظاهرة)",
+    "",
+    "كلام المستخدم: " + String(userText || "").slice(0, 400)
+  ].join("\n");
+}
+
+async function aiPickCommand(userText, map) {
+  const key = String(readCfg().geminiKey || "").trim();
+  if (!key) return { ok: false, error: "no-key" };
+  const prompt = cmdPrompt(userText, map);
+  let last = "";
+  for (const model of await pickModels(key)) {
+    try {
+      const r = await geminiCall(model, key, prompt, 20000, 300);
+      if (!r || !r.ok || !r.text) continue;
+      const raw = String(r.text);
+      const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
+      if (a === -1 || b <= a) { last = "not-json"; continue; }
+      let j = null;
+      try { j = JSON.parse(raw.slice(a, b + 1)); } catch (e) { last = "bad-json"; continue; }
+      return { ok: true, plan: j };
+    } catch (e) { last = String((e && e.message) || e); }
+  }
+  return { ok: false, error: last || "ai" };
+}
+
+function validatePlan(plan, map) {
+  const cmd = String((plan && plan.cmd) || "");
+  if (!cmd || cmd === "none") return { ok: false, error: "none" };
+  const spec = ALLOWED[cmd];
+  if (!spec) return { ok: false, error: "not-allowed", cmd };
+  const p = { cmd: cmd };
+  if (cmd === "open_url") {
+    const url = String(plan.url || "").trim();
+    if (!/^https?:\/\//i.test(url)) return { ok: false, error: "bad-url", cmd };
+    p.url = url;
+  } else if (cmd === "scroll") {
+    p.dy = Number(plan.dy) || 600;
+  } else if (cmd === "switch_tab") {
+    const id = Number(plan.target || plan.id || 0);
+    if (!tabs.some(t => t.id === id)) return { ok: false, error: "no-tab", cmd };
+    p.id = id;
+  } else if (cmd === "read_page") {
+    /* مفيش args */
+  } else {
+    const n = Number(plan.target);
+    const item = map.find(x => x.n === n);
+    if (!item) return { ok: false, error: "bad-target", cmd };
+    if (cmd === "type") {
+      if (item.pw) return { ok: false, error: "password", cmd };
+      const txt = String(plan.text || "");
+      if (!txt) return { ok: false, error: "no-text", cmd };
+      p.target = n; p.text = txt.slice(0, 500);
+    } else {
+      p.target = n;
+    }
+    p.label = item.text || item.ph || item.aria || item.tag;
+    p.danger = DANGER_WORDS.test(String(p.label || ""));
+  }
+  p.risky = !!ALLOWED[cmd].risky || !!p.danger;
+  return { ok: true, plan: p };
+}
+
+function cmdLine(plan, res) {
+  const map = {
+    open_url: "فتحت " + String(plan.url || "").replace(/^https?:\/\//, "").slice(0, 50),
+    switch_tab: "بدّلت للتاب " + plan.id,
+    scroll: "نزلت في الصفحة",
+    read_page: "قريت الصفحة (" + String((res && res.text) || "").length + " حرف)",
+    hide_element: "خبيت «" + String(plan.label || "").slice(0, 40) + "»",
+    click: "دوست «" + String(plan.label || "").slice(0, 40) + "»",
+    type: "كتبت في «" + String(plan.label || "").slice(0, 40) + "»"
+  };
+  return map[plan.cmd] || "تم";
+}
+
+async function executePlan(plan) {
+  const wc = tabWC(activeTabId);
+  if (!wc) return { ok: false, error: "no-tab", line: "مفيش تاب مفتوح" };
+  if (plan.cmd === "open_url") {
+    await openInActiveTab(plan.url);
+    return { ok: true, line: cmdLine(plan, null) };
+  }
+  if (plan.cmd === "switch_tab") {
+    activeTabId = plan.id;
+    layoutViews();
+    sendTabs();
+    return { ok: true, line: cmdLine(plan, null) };
+  }
+  if (plan.cmd === "scroll") {
+    const r = await runIn(wc, cmdScrollFn, plan.dy);
+    return { ok: !!(r && r.ok), line: cmdLine(plan, r), result: r };
+  }
+  if (plan.cmd === "read_page") {
+    const r = await runIn(wc, cmdReadFn, null);
+    return { ok: !!(r && r.ok), line: cmdLine(plan, r), result: r };
+  }
+  if (plan.cmd === "click") {
+    const r = await runIn(wc, cmdClickFn, plan.target);
+    return { ok: !!(r && r.ok), line: r && r.ok ? cmdLine(plan, r) : "العنصر مش موجود دلوقتي", result: r };
+  }
+  if (plan.cmd === "hide_element") {
+    const r = await runIn(wc, cmdHideFn, plan.target);
+    return { ok: !!(r && r.ok), line: r && r.ok ? cmdLine(plan, r) : "العنصر مش موجود دلوقتي", result: r };
+  }
+  if (plan.cmd === "type") {
+    const r = await runIn(wc, cmdTypeFn, { n: plan.target, text: plan.text });
+    if (r && r.error === "password") return { ok: false, error: "password", line: "مش هكتب باسورد" };
+    return { ok: !!(r && r.ok), line: r && r.ok ? cmdLine(plan, r) : "مقدرتش أكتب", result: r };
+  }
+  return { ok: false, error: "not-allowed", line: "الأمر مش مسموح" };
+}
+
+ipcMain.handle("cmd:map", async (event, tabId) => {
+  const r = await buildPageMap(tabId);
+  return { ok: r.ok, tabId: r.tabId || activeTabId, map: r.map, error: r.error };
+});
 
 ipcMain.handle("cmd:list", () => ({
   ok: true,
@@ -3098,9 +3329,58 @@ ipcMain.handle("cmd:list", () => ({
   audit: cmdAuditLog.slice(0, 200)
 }));
 
-ipcMain.handle("cmd:run", (event, payload) => {
+/* كلام المستخدم (صوت أو كتابة) → خطة → تنفيذ أو تأكيد */
+ipcMain.handle("cmd:ask", async (event, payload) => {
   const p = payload || {};
-  return { ok: true, rec: runCommand(p.name, p.args || {}, { confirmed: !!p.confirmed, workspaceId: p.workspaceId, tabId: p.tabId }) };
+  const text = String(p.text || "").trim().slice(0, 400);
+  if (!text) return { ok: false, kind: "empty", line: "مفيش كلام" };
+  const built = await buildPageMap(activeTabId);
+  const map = built.map || [];
+  const pick = await aiPickCommand(text, map);
+  if (!pick.ok) {
+    const line = pick.error === "no-key" ? "محتاج مفتاح المساعد الأول (⋮ ← مفتاح المساعد)." : "مش فاهم الأمر.";
+    auditPush({ at: Date.now(), cmd: "(none)", target: null, ok: false, error: pick.error, result: line, workspaceId: activeWorkspaceId, tabId: activeTabId, say: text });
+    return { ok: false, kind: "error", line: line };
+  }
+  if (String((pick.plan && pick.plan.cmd) || "") === "none") {
+    return { ok: true, kind: "question", line: "" };
+  }
+  const v = validatePlan(pick.plan, map);
+  if (!v.ok) {
+    const line = v.error === "password" ? "مش هكتب باسورد." : "مش فاهم الأمر.";
+    auditPush({ at: Date.now(), cmd: String(pick.plan.cmd || ""), target: pick.plan.target || null, ok: false, error: v.error, result: line, workspaceId: activeWorkspaceId, tabId: activeTabId, say: text });
+    return { ok: false, kind: "error", line: line };
+  }
+  const plan = v.plan;
+  if (plan.risky) {
+    const token = "c" + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
+    pendingCmd = { token: token, plan: plan, at: Date.now() };
+    const what = plan.cmd === "hide_element" ? "هخبي «" + plan.label + "»"
+      : plan.cmd === "click" ? "هدوس «" + plan.label + "»" + (plan.danger ? " — ده زر خطر" : "")
+      : "هكتب «" + String(plan.text || "").slice(0, 30) + "» في «" + plan.label + "»";
+    return { ok: true, kind: "confirm", token: token, line: what, plan: { cmd: plan.cmd, target: plan.target || null, label: plan.label || "" } };
+  }
+  const r = await executePlan(plan);
+  auditPush({ at: Date.now(), cmd: plan.cmd, target: plan.target || null, ok: !!r.ok, error: r.error || null, result: r.line, workspaceId: activeWorkspaceId, tabId: activeTabId, say: text });
+  return { ok: !!r.ok, kind: "done", line: r.line, readText: r.result && r.result.text ? r.result.text : null };
+});
+
+ipcMain.handle("cmd:confirm", async (event, payload) => {
+  const p = payload || {};
+  if (!pendingCmd || pendingCmd.token !== p.token) return { ok: false, kind: "expired", line: "الأمر ده انتهى، قوله تاني." };
+  const plan = pendingCmd.plan;
+  pendingCmd = null;
+  const r = await executePlan(plan);
+  auditPush({ at: Date.now(), cmd: plan.cmd, target: plan.target || null, ok: !!r.ok, error: r.error || null, result: r.line, workspaceId: activeWorkspaceId, tabId: activeTabId, say: p.say || "" });
+  return { ok: !!r.ok, kind: "done", line: r.line };
+});
+
+ipcMain.handle("cmd:cancel", (event, token) => {
+  if (pendingCmd && pendingCmd.token === token) {
+    auditPush({ at: Date.now(), cmd: pendingCmd.plan.cmd, target: pendingCmd.plan.target || null, ok: false, error: "cancelled", result: "المستخدم لغى", workspaceId: activeWorkspaceId, tabId: activeTabId, say: "" });
+    pendingCmd = null;
+  }
+  return { ok: true };
 });
 
 ipcMain.handle("tasks:list", () => ({
