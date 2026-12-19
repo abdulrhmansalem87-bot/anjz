@@ -1603,7 +1603,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 73;
+const BUILD = 74;
 const LOCAL_REV = 1;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
@@ -3041,7 +3041,7 @@ ipcMain.handle("vault:import", (event, csv) => {
   return { ok: true, added };
 });
 
-/* ================= شارك أنجاز (كود دعوة محلي) ================= */
+/* ================= شارك ANJZ (كود دعوة محلي) ================= */
 function inviteFile() { return path.join(app.getPath("userData"), "invite.json"); }
 function inviteCode() {
   try {
@@ -3058,7 +3058,7 @@ function inviteCode() {
 ipcMain.handle("invite:get", () => {
   const code = inviteCode();
   const link = "https://github.com/abdulrhmansalem87-bot/anjz";
-  const message = "جرّب أنجاز — متصفح + إدارة شغل + مساعد، كله على جهازك.\nكود الدعوة: " + code + "\nالتحميل: " + link;
+  const message = "جرّب ANJZ — متصفح + إدارة شغل + مساعد، كله على جهازك.\nكود الدعوة: " + code + "\nالتحميل: " + link;
   return { ok: true, code, link, message };
 });
 
@@ -4174,7 +4174,7 @@ ipcMain.handle("ai:web-ask", async (event, payload) => {
 });
 
 
-/* ================= قناة الوكيل: أي وكيل يكتب أمر في الريبو، أنجاز ينفذه من جهازه ويرد على تيليجرام ================= */
+/* ================= قناة الوكيل: أي وكيل يكتب أمر في الريبو، ANJZ ينفذه من جهازه ويرد على تيليجرام ================= */
 function agentCfg(){
   const c=readCfg();
   return {

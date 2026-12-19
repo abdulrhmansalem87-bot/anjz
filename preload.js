@@ -115,7 +115,7 @@ contextBridge.exposeInMainWorld("anjzBrowser", {
   vaultExport: () => ipcRenderer.invoke("vault:export"),
   vaultImport: csv => ipcRenderer.invoke("vault:import", csv),
 
-  /* شارك أنجاز */
+  /* شارك ANJZ */
   inviteGet: () => ipcRenderer.invoke("invite:get"),
 
   /* الأوامر (هيكل) */

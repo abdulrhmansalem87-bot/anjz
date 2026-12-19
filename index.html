@@ -378,6 +378,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 /* ===== الخزنة والمشاركة ===== */
 .v-note.v-strong{color:var(--text);font-weight:700;font-size:12.5px;margin-bottom:4px}
 .v-count{font-size:11.5px;color:var(--muted);border:1px dashed var(--line);border-radius:8px;padding:7px 10px;text-align:center;margin-bottom:10px}
+.about-brand{font-size:11.5px;color:var(--muted);margin:0 0 7px;letter-spacing:.2px}
 .about-owner{border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin:0 0 10px;display:flex;flex-direction:column;gap:7px;background:rgba(98,213,194,.04)}
 .about-owner .ao-name{font-size:13px;font-weight:700;color:var(--text)}
 .about-owner .ao-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
@@ -509,7 +510,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
       <div class="m-sec">
         <div class="m-head">الأمان والمشاركة</div>
         <button id="vaultBtn" type="button"><span>الخزنة</span><span class="m-val" id="vaultCount">0</span></button>
-        <button id="shareBtn" type="button"><span>شارك أنجاز</span><span class="m-val">كود</span></button>
+        <button id="shareBtn" type="button"><span>شارك ANJZ</span><span class="m-val">كود</span></button>
       </div>
       <div class="m-sec">
         <button id="featureBtn" type="button"><span>اطلب ميزة</span><span class="m-val">جديد</span></button>
@@ -614,7 +615,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
       <p class="v-note v-strong">كل باسورداتك متشفرة على جهازك. مبتطلعش من هنا.</p>
       <div class="v-count">اللي بيطلع من جهازك تلاتة بس: سؤالك للمساعد · فحص التحديث · بوت تليجرام لو ربطته.</div>
       <p class="v-note">وكمان: نتيجة أوامر الوكيل تروح على ريبو جيتهاب بتاعك — بس لو انت ضبطت التوكن بنفسك.</p>
-      <p class="v-note">مفيش سحابة. مفيش رفع. لو مسحت أنجاز تمسح معاه — خد نسخة احتياطية.</p>
+      <p class="v-note">مفيش سحابة. مفيش رفع. لو مسحت ANJZ تمسح معاه — خد نسخة احتياطية.</p>
       <div class="v-top">
         <input id="vaultSearch" type="text" dir="auto" data-nomic="1" placeholder="ابحث بالاسم أو الموقع">
         <button id="vaultNew" type="button">جديد</button>
@@ -648,7 +649,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 <div id="shareBox" class="modal-back" hidden>
   <div class="modal" role="dialog" aria-modal="true">
     <div class="modal-head">
-      <b>ادعُ صديقًا إلى أنجاز</b>
+      <b>ادعُ صديقًا إلى ANJZ</b>
       <button id="shareClose" class="icon-btn" type="button" title="إغلاق">×</button>
     </div>
     <div class="modal-body">
@@ -672,7 +673,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
       <button id="featClose" class="icon-btn" type="button" title="إغلاق">×</button>
     </div>
     <div class="modal-body">
-      <p style="font-size:12px;color:var(--muted);margin:0 0 8px">اكتب اللي ناقصك في أنجاز. الطلب بيتسجل على جهازك وبيوصل لصاحبه.</p>
+      <p style="font-size:12px;color:var(--muted);margin:0 0 8px">اكتب اللي ناقصك في ANJZ. الطلب بيتسجل على جهازك وبيوصل لصاحبه.</p>
       <textarea id="featText" dir="auto" rows="4" style="width:100%;padding:8px;background:var(--input);border:1px solid var(--line);border-radius:8px;color:var(--text);font-family:inherit;font-size:12.5px;outline:none" placeholder="مثال: عايز زر يبعت عرض السعر على واتساب"></textarea>
       <div style="display:flex;gap:8px;margin-top:12px">
         <button id="featSave" type="button" style="flex:1;background:var(--accent);color:#04211c;border:0;border-radius:8px;padding:9px;font-weight:700">إرسال</button>
@@ -943,15 +944,16 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
       <button id="aboutClose" class="icon-btn" type="button" title="إغلاق" data-i18n-title="as.close">×</button>
     </div>
     <div class="modal-body">
+      <div class="about-brand" data-i18n="about.brand">من السالم — شركة في السوق من ٢٠٢٣</div>
       <div class="modal-ver"><span id="aboutVer">0.1.0</span><span data-i18n="about.date">١٩ ديسمبر ٢٠٢٦</span></div>
       <div style="margin:6px 0 10px;padding:7px 10px;border:1px solid var(--accent);border-radius:8px;font-size:12px;color:var(--accent)">
-        الإصدار الحالي: <b id="aboutBuild">build 73</b> · ١٩ ديسمبر ٢٠٢٦
+        الإصدار الحالي: <b id="aboutBuild">build 74</b> · ١٩ ديسمبر ٢٠٢٦
       </div>
       <div class="about-owner">
         <div class="ao-name" data-i18n="about.owner">المالك والمطور: عبدالرحمن سالم — السالم</div>
         <div class="ao-row"><span class="ao-lbl" data-i18n="about.contact">للتواصل:</span><b class="ao-phone" id="ownerPhone" dir="ltr"></b><button id="ownerWa" class="ao-btn" type="button" data-i18n="about.wa">واتساب</button></div>
         <div class="ao-row"><span class="ao-lbl" data-i18n="about.mail">الإيميل:</span><span class="ao-mail" id="ownerMail">abdulrhmansalem87@gmail.com</span></div>
-        <div class="ao-support"><div class="ao-sup-t" data-i18n="about.cash">ساهم في تطوير أنجاز</div><div class="ao-sup-s" data-i18n="about.cashv">فودافون كاش على نفس الرقم</div></div>
+        <div class="ao-support"><div class="ao-sup-t" data-i18n="about.cash">ساهم في تطوير ANJZ</div><div class="ao-sup-s" data-i18n="about.cashv">فودافون كاش على نفس الرقم</div></div>
         <div class="ao-row"><span class="ao-lbl" data-i18n="about.invest">للشراكات والاستثمار:</span><span data-i18n="about.investv">نفس الرقم</span></div>
       </div>
       <div class="v-count" style="text-align:start">اللي بيطلع من جهازك تلاتة بس: سؤالك للمساعد · فحص التحديث · بوت تليجرام لو ربطته.</div>
@@ -1065,7 +1067,7 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
       <button id="cmdLogRefresh" type="button">تحديث</button>
     </div>
     <div id="asBankPane" hidden>
-      <p class="as-note">الردود بتتكتب من البنك ده بس. أي حاجة مش موجودة هنا، أنجاز مش هيرد عليها — هيعلّمها «محتاج إجابة» وتظهر تحت.</p>
+      <p class="as-note">الردود بتتكتب من البنك ده بس. أي حاجة مش موجودة هنا، ANJZ مش هيرد عليها — هيعلّمها «محتاج إجابة» وتظهر تحت.</p>
       <div id="bankQs"></div>
       <button id="bankSave" type="button">حفظ الإجابات</button>
       <div id="bankMsg" class="as-info"></div>
@@ -1748,7 +1750,7 @@ async function openControlPanel(){
   tg.style.cssText="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer";
   const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!r.agentOn;
   cb.addEventListener("change",async()=>{ await window.anjzBrowser.srcSet({agentOn:cb.checked}).catch(()=>{}); await refreshCtrlVal(); });
-  const tgTxt=document.createElement("span"); tgTxt.textContent="أي وكيل يكتب أمر في الملف، أنجاز ينفذه من جهازه";
+  const tgTxt=document.createElement("span"); tgTxt.textContent="أي وكيل يكتب أمر في الملف، ANJZ ينفذه من جهازه";
   tg.appendChild(cb); tg.appendChild(tgTxt); box.appendChild(tg);
 
   if(r.lastSay){
@@ -2765,7 +2767,7 @@ const I18N={
     "as.chat":"اسأل المساعد...",
     "cap.tabs":"تبويب","cap.blocked":"أوقف","ad.blocked":"إعلان متمنع","cap.newtab":"تبويب جديد",
     "m.aboutbody":"ANJZ — مساحة عمل ذكية.\nالنسخة: ",
-    "about.owner":"المالك والمطور: عبدالرحمن سالم — السالم","about.contact":"للتواصل:","about.wa":"واتساب","about.mail":"الإيميل:","about.cash":"ساهم في تطوير أنجاز","about.cashv":"فودافون كاش على نفس الرقم","about.invest":"للشراكات والاستثمار:","about.investv":"نفس الرقم",
+    "about.brand":"من السالم — شركة في السوق من ٢٠٢٣","about.owner":"المالك والمطور: عبدالرحمن سالم — السالم","about.contact":"للتواصل:","about.wa":"واتساب","about.mail":"الإيميل:","about.cash":"ساهم في تطوير ANJZ","about.cashv":"فودافون كاش على نفس الرقم","about.invest":"للشراكات والاستثمار:","about.investv":"نفس الرقم",
     "sec.work":"الشغل","m.tg":"تحكم الموبايل","tg.title":"تحكم الموبايل","tg.lead":"اربط البرنامج ببوت تليجرام، وتبقى تتحكم فيه من موبايلك وانت في أي مكان.","tg.s1":"افتح BotFather على تليجرام، وابعت أمر newbot، واختار اسم للبوت.","tg.s2":"انسخ التوكن اللي هيبعتلك.","tg.s3":"الصقه تحت واضغط ربط، وبعدها ابعت للبوت أي رسالة.","tg.link":"ربط","tg.none":"مش مربوط","tg.wait":"مستني أول رسالة","tg.linked":"مربوط","tg.ok":"تم الربط","tg.bad":"مش اشتغل: ","tg.needtoken":"الصق التوكن الأول.","tg.pair":"كود الربط:","tg.pair2":"ابعت الكود ده للبوت في أول رسالة، وبعدها بيتقفل على حسابك.","m.tasks":"المهام","tasks.title":"المهام","tasks.scan":"افحص الصفحة المفتوحة","tasks.list":"المهام","tasks.new":"مهمة جديدة","tasks.k.reply":"رد على واتساب","tasks.k.watch":"مراقبة واتساب","tasks.name":"اسم المهمة","tasks.reply":"الرد اللي يتبعت لأي رسالة جديدة","tasks.allow":"المحادثات المسموح لها — أسماء أو أرقام بينهم فاصلة","tasks.max":"أقصى عدد ردود في الدورة","tasks.on":"تشغيل فوري","tasks.save":"حفظ المهمة","tasks.log":"آخر التنفيذ","tasks.empty":"مفيش مهام. اعمل واحدة تحت.","tasks.run":"تشغيل","tasks.del":"حذف","sec.browser":"المتصفح","sec.ai":"الذكاء","m.aikey":"مفتاح المساعد","as.send":"إرسال","as.nokey":"محتاج مفتاح الأول — اضغط «مفتاح المساعد» في قائمة ⋮.","as.err":"حصل خطأ:","key.title":"مفتاح المساعد","key.lead":"المساعد محتاج مفتاح مجاني من جوجل عشان يشتغل. المفتاح بيتحفظ على جهازك بس، ومش بيتبعت لأي حد.","key.how":"إزاي تجيب المفتاح؟","key.save":"حفظ","key.clear":"مسح","key.saved":"تم الحفظ.","key.none":"مش مضبوط","key.empty":"الصق المفتاح الأول.","key.cleared":"تم المسح.","about.title":"عن ANJZ","about.date":"١٩ ديسمبر ٢٠٢٦","about.lead":"مساحة عمل ذكية: متصفح + إدارة أعمال + مساعد، في برنامج واحد على جهازك.","about.new":"إيه الجديد في النسخة دي","about.n1":"قائمة ⋮ واحدة فيها كل الإعدادات بدل زحمة في الشريط.","about.n2":"اللغة: عربي وإنجليزي، بضغطة واحدة.","about.n3":"مساحات عمل منفصلة، لكل واحدة لون وتبويباتها وإذنها.","about.n4":"مانع إعلانات، وضع ليلي ونهاري، محفوظات، وتكبير محفوظ.","about.n5":"زر «افتح في كروم» لو محتاج بروفايلاتك.","about.next":"الجاي","about.x1":"المساعد بعقل حقيقي: يقرأ الصفحة ويجاوب ويحفظ سياق كل مساحة.",
     "m.userprefix":"",
     "ws.mode":"وضع المساحة","ws.color":"لون المساحة","ws.access":"إذن الوكيل في المساحة","ws.read":"قراءة بس","ws.full":"قراءة وتنفيذ"
@@ -2796,7 +2798,7 @@ const I18N={
     "as.chat":"Ask the assistant...",
     "cap.tabs":"tabs","cap.blocked":"blocked","ad.blocked":"ads blocked","cap.newtab":"New tab",
     "m.aboutbody":"ANJZ — intelligent business workspace.\nVersion: ",
-    "about.owner":"Owner and developer: Abdulrhman Salem — Al Salem","about.contact":"Contact:","about.wa":"WhatsApp","about.mail":"Email:","about.cash":"Support ANJZ development","about.cashv":"Vodafone Cash on the same number","about.invest":"Partnerships and investment:","about.investv":"Same number",
+    "about.brand":"By Al Salem — a company in business since 2023","about.owner":"Owner and developer: Abdulrhman Salem — Al Salem","about.contact":"Contact:","about.wa":"WhatsApp","about.mail":"Email:","about.cash":"Support ANJZ development","about.cashv":"Vodafone Cash on the same number","about.invest":"Partnerships and investment:","about.investv":"Same number",
     "sec.work":"Work","m.tg":"Phone control","tg.title":"Phone control","tg.lead":"Connect the app to a Telegram bot so you can control it from your phone anywhere.","tg.s1":"Open BotFather on Telegram, send newbot, and pick a name.","tg.s2":"Copy the token it sends you.","tg.s3":"Paste it below and press Link, then send the bot any message.","tg.link":"Link","tg.none":"not linked","tg.wait":"waiting for first message","tg.linked":"linked","tg.ok":"Linked","tg.bad":"Failed: ","tg.needtoken":"Paste the token first.","tg.pair":"Pairing code:","tg.pair2":"send this code to the bot in your first message; it then locks to your account.","m.tasks":"Tasks","tasks.title":"Tasks","tasks.scan":"Scan the open page","tasks.list":"Tasks","tasks.new":"New task","tasks.k.reply":"Reply on WhatsApp","tasks.k.watch":"Watch WhatsApp","tasks.name":"Task name","tasks.reply":"The reply sent to every new message","tasks.allow":"Allowed conversations — names or numbers, comma separated","tasks.max":"Max replies per run","tasks.on":"Start now","tasks.save":"Save task","tasks.log":"Recent runs","tasks.empty":"No tasks yet. Create one below.","tasks.run":"Run","tasks.del":"Delete","sec.browser":"Browser","sec.ai":"Intelligence","m.aikey":"Assistant key","as.send":"Send","as.nokey":"A key is needed first — open Assistant key from the ⋮ menu.","as.err":"Error:","key.title":"Assistant key","key.lead":"The assistant needs a free Google key to work. The key is stored on your machine only and is never sent to anyone.","key.how":"How to get the key?","key.save":"Save","key.clear":"Clear","key.saved":"Saved.","key.none":"not set","key.empty":"Paste the key first.","key.cleared":"Cleared.","about.title":"About ANJZ","about.date":"19 December 2026","about.lead":"One workspace: browser, business management and an assistant, in a single app on your machine.","about.new":"What is new in this release","about.n1":"A single ⋮ menu holds all settings instead of a crowded toolbar.","about.n2":"Language: Arabic and English, one click.","about.n3":"Separate workspaces, each with its own colour, tabs and permission.","about.n4":"Ad blocker, dark and light theme, bookmarks, saved zoom.","about.n5":"Open in Chrome when you need your own profiles.","about.next":"Next","about.x1":"A real assistant: reads the page, answers, and keeps each workspace context.",
     "m.userprefix":"",
     "ws.mode":"Workspace mode","ws.color":"Workspace colour","ws.access":"Agent permission","ws.read":"Read only","ws.full":"Read & act"
@@ -3550,7 +3552,7 @@ function bankRender(){
       var inp = document.createElement("input");
       inp.type = "text";
       inp.dir = "auto";
-      inp.placeholder = "الإجابة الصح اللي أنجاز يستخدمها";
+      inp.placeholder = "الإجابة الصح اللي ANJZ يستخدمها";
       var save = document.createElement("button");
       save.type = "button";
       save.textContent = "حفظ في البنك";
@@ -3602,7 +3604,7 @@ async function bankSaveAll(){
   });
   if (!filled) { bankMsg("لازم تجاوب سؤال واحد على الأقل."); return; }
   var r = await a.bankSave({ wsId: bankState.wsId, qa: qa });
-  if (r && r.ok) { await bankLoad(); bankMsg("اتحفظ. أنجاز هيرد من البنك ده بس."); }
+  if (r && r.ok) { await bankLoad(); bankMsg("اتحفظ. ANJZ هيرد من البنك ده بس."); }
   else bankMsg("مقدرتش أحفظ.");
 }
 
@@ -3845,7 +3847,7 @@ async function vaultImportCsv(file){
   else vaultMsg("مقدرتش أستورد.");
 }
 
-/* ================= شارك أنجاز ================= */
+/* ================= شارك ANJZ ================= */
 async function shareOpen(){
   var box = vEl("shareBox");
   if (box) box.hidden = false;
