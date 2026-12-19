@@ -248,6 +248,7 @@ main::-webkit-scrollbar-thumb:hover{background:var(--muted);background-clip:padd
 
 /* ===== قائمة ⋮ ===== */
 #moreWrap{position:relative;order:3;margin-inline-start:8px;display:flex;align-items:center}
+.m-hint{font-size:10.5px;color:var(--muted);padding:2px 10px 6px;line-height:1.6}
 .m-tabs{display:flex;gap:6px;margin:8px 0 6px}
 .m-tabs button{flex:1;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:8px;padding:5px 0;font-size:11.5px;font-family:inherit;cursor:pointer}
 .m-tabs button.on{background:var(--surface);color:var(--text);border-color:var(--border-strong)}
@@ -521,7 +522,8 @@ main::-webkit-scrollbar-thumb:hover{background:var(--muted);background-clip:padd
           </div>
           <div class="m-pane" data-mpane="run" hidden>
             <button id="actToggle" type="button"><span data-i18n="m.activity">شريط النشاط</span><span class="m-val" id="actVal">مقفول</span></button>
-            <button id="openInChrome" type="button"><span data-i18n="m.chrome">افتح في كروم</span><span class="m-val">Ctrl+Shift+E</span></button>
+            <button id="openInChrome" type="button"><span data-i18n="m.chrome">افتح في المتصفح</span><span class="m-val">Ctrl+Shift+E</span>
+            <div class="m-hint">للمواقع اللي بترفض تشتغل جوه متصفح مدمج (دفع/دخول)</div></button>
             <button id="tgBtn" type="button"><span data-i18n="m.tg">تحكم الموبايل</span><span class="m-val" id="tgVal">مش مربوط</span></button>
             <button id="aiKeyBtn" type="button"><span data-i18n="m.aikey">مفتاح المساعد</span><span class="m-val" id="aiKeyVal">مش مضبوط</span></button>
             <button id="ctrlBtn" type="button"><span>التحكم والتحديث</span><span class="m-val" id="ctrlVal">—</span></button>
@@ -1124,11 +1126,11 @@ var MIC_SVG='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke=
 /* افتح الصفحة الحالية في المتصفح الشخصي (كروم ببروفايلاتك) */
 async function openInChrome(){
   const raw=(document.getElementById("url").value||"").trim();
-  if(!raw){ alert("اكتب عنوان الأول."); return; }
+  if(!raw){ alert("اكتب عنوان الموقع الأول."); return; }
   const api=window.anjzBrowser;
   if(!api||!api.openExternal){ alert("الجسر مش متحدّث — شغّل install-theme.bat تاني."); return; }
   const res=await api.openExternal(raw);
-  if(!res||!res.ok){ alert("مقدرتش أفتح كروم: " + (res&&res.error?res.error:"خطأ غير معروف")); }
+  if(!res||!res.ok){ alert("مقدرتش أفتح المتصفح — اتأكد إن فيه متصفح مسطّب: " + (res&&res.error?res.error:"خطأ غير معروف")); }
 }
 document.addEventListener("DOMContentLoaded",()=>{
   const b=document.getElementById("openInChrome");
@@ -2771,7 +2773,7 @@ const I18N={
     "sec.workspace":"مساحة العمل","m.newws":"مساحة عمل جديدة","m.add":"إضافة","m.wsph":"اسم المساحة...",
     "sec.display":"العرض","m.theme":"المظهر","m.lang":"اللغة","m.zoomreset":"طبيعي",
     "sec.user":"المستخدم","m.currentuser":"المستخدم الحالي",
-    "m.chrome":"افتح في كروم","m.about":"عن ANJZ","m.tabs":"التابات","m.more":"المزيد","m.tabview":"العرض","m.tabrun":"التشغيل","m.tababout":"عن","m.vault":"الخزنة","m.share":"شارك ANJZ","m.feature":"اطلب ميزة","m.activity":"شريط النشاط",
+    "m.chrome":"افتح في المتصفح","m.about":"عن ANJZ","m.tabs":"التابات","m.more":"المزيد","m.tabview":"العرض","m.tabrun":"التشغيل","m.tababout":"عن","m.vault":"الخزنة","m.share":"شارك ANJZ","m.feature":"اطلب ميزة","m.activity":"شريط النشاط",
     "act.cmds":"أوامر نُفّذت","act.blocked":"طلبات محجوبة","act.replies":"رسائل اترد عليها","act.tabs":"تابات مفتوحة","act.mem":"ذاكرة التطبيق (ميجا)","act.note":"العدّ محلي على جهازك — مفيش أي رقم بيتبعت لأي مكان.",
     "theme.light":"نهاري","theme.dark":"ليلي",
     "nav.back":"رجوع","nav.fwd":"تقدم","nav.reload":"تحديث (Ctrl+R)","nav.save":"احفظ الصفحة",
@@ -2803,7 +2805,7 @@ const I18N={
     "sec.workspace":"Workspace","m.newws":"New workspace","m.add":"Add","m.wsph":"Workspace name...",
     "sec.display":"Display","m.theme":"Theme","m.lang":"Language","m.zoomreset":"Reset",
     "sec.user":"User","m.currentuser":"Current user",
-    "m.chrome":"Open in Chrome","m.about":"About ANJZ","m.tabs":"Tabs","m.more":"More","m.tabview":"Display","m.tabrun":"Running","m.tababout":"About","m.vault":"Vault","m.share":"Share ANJZ","m.feature":"Request a feature","m.activity":"Activity strip",
+    "m.chrome":"Open in browser","m.about":"About ANJZ","m.tabs":"Tabs","m.more":"More","m.tabview":"Display","m.tabrun":"Running","m.tababout":"About","m.vault":"Vault","m.share":"Share ANJZ","m.feature":"Request a feature","m.activity":"Activity strip",
     "act.cmds":"Commands run","act.blocked":"Requests blocked","act.replies":"Replies sent","act.tabs":"Tabs open","act.mem":"App memory (MB)","act.note":"Counted on your machine — nothing is sent anywhere.",
     "theme.light":"Day","theme.dark":"Night",
     "nav.back":"Back","nav.fwd":"Forward","nav.reload":"Reload (Ctrl+R)","nav.save":"Bookmark this page",
