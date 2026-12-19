@@ -328,6 +328,25 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 .tk-log{font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;gap:3px;max-height:150px;overflow:auto}
 .tk-log div{display:flex;gap:6px}
 .tk-log time{opacity:.6;flex:none}
+#cmdBar{display:flex;gap:8px;align-items:center;justify-content:center;padding:8px 14px;background:var(--chrome);border-bottom:1px solid var(--line)}
+#cmdBar input{width:min(720px,68%);background:var(--chrome-2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;color:var(--text);font-family:inherit;font-size:13px;outline:none}
+#cmdBar input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(98,213,194,.13)}
+#cmdBar button{background:var(--accent);color:#04211c;border:0;border-radius:10px;padding:9px 16px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
+#cmdBar button#cmdMic{background:transparent;color:var(--text);border:1px solid var(--line);padding:9px 12px}
+#cmdMsg{padding:0 14px;font-size:12px;color:var(--muted);text-align:center}
+#statusBar{display:flex;gap:8px;align-items:center;justify-content:center;padding:5px 14px;font-size:12px;color:var(--muted);background:var(--chrome);border-bottom:1px solid var(--line)}
+#statusBar.on{color:var(--accent)}
+#statusBar button{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:3px 10px;font-family:inherit;font-size:11.5px;cursor:pointer}
+#statusBar button:hover{color:var(--text);border-color:var(--accent)}
+#micBtn.rec{background:#e5484d;color:#fff;border-color:#e5484d}
+.qa-row{display:flex;gap:6px;margin:6px 0 2px}
+.qa-row button{flex:1}
+.tk-all{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:9px 10px;border:1px solid var(--accent,#62d5c2);border-radius:10px;cursor:pointer;font-size:13px}
+.tk-all input{width:18px;height:18px;flex:none}
+.tk-easy{display:flex;flex-direction:column;gap:6px;margin:0 0 10px;padding:8px;border:1px dashed var(--line,var(--border,#333));border-radius:10px}
+.tk-easy textarea{width:100%;box-sizing:border-box}
+.tk-easy-row{display:flex;gap:6px}
+.tk-easy-row button{flex:1}
 </style>
 </head>
 <body>
@@ -383,6 +402,18 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
   </div>
 </header>
 
+<div id="cmdBar">
+  <input id="cmdInput" type="text" placeholder="اكتب طلبك بالبلدي — افتح يوتيوب · لخّص الصفحة · ترجمها · ابحث عن سعر عربية · اعمل مهمة رد على العملاء" onkeydown="if(event.key==='Enter')runCmd()">
+  <button id="cmdMic" type="button" title="اتكلم" onclick="startVoiceFor('cmdInput', this)">🎤</button>
+  <button id="cmdGo" type="button" onclick="runCmd()">نفّذ</button>
+</div>
+<div id="cmdMsg"></div>
+<div id="statusBar">
+  <span id="stText">المهمة: مش شغالة</span>
+  <button id="stStop" type="button">إيقاف الكل</button>
+  <button id="stStart" type="button">تشغيل الكل</button>
+</div>
+
 <div id="tabs">
   <button id="newTab" onclick="createTab()" title="تبويب جديد (Ctrl+T)" data-i18n-title="tab.newtip">+</button>
 </div>
@@ -395,9 +426,11 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
     <button id="bmStar" type="button" title="احفظ الصفحة" data-i18n-title="nav.save">☆</button>
   </div>
   <div class="address">
-    <input id="url" type="text" placeholder="اكتب عنوان الموقع أو ابحث..." data-i18n-ph="nav.ph" onkeydown="if(event.key==='Enter')openSite()">
+    <input id="url" type="text" placeholder="اكتب عنوان الموقع أو ابحث..." data-i18n-ph="nav.ph" onkeydown="if(event.key==='Enter')openSite(event.ctrlKey||event.metaKey)">
+    <button id="micBtn" type="button" title="اكتب بالصوت" onclick="startVoiceFor('url', this)">🎤</button>
     <button onclick="openSite()" data-i18n="nav.go">انتقال</button>
   </div>
+  <button id="qaBtn" type="button" title="أدوات الصفحة: لخّص · ترجم · المهم" onclick="setPanel(true)">⚡</button>
   <button id="toolsBtn" type="button" title="كل الأدوات في مكان واحد">الأدوات</button>
   <button id="togglePanel" type="button" title="المساعد (Ctrl+Shift+A)" data-i18n="nav.assistant">المساعد</button>
 </nav>
@@ -452,6 +485,15 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
 
       <h5 data-i18n="tasks.new">مهمة جديدة</h5>
       <div class="tk-form">
+        <label class="tk-all"><input id="tkAll" type="checkbox"> <b>رد على كل المحادثات</b> — مش محتاج تكتب أسماء ولا أرقام</label>
+        <div class="tk-easy">
+          <textarea id="tkPlain" rows="2" placeholder="اكتب بالبلدي اللي عايزه — مثال: عايز حد يرد على عملاء مركز صيانة عربيات في مدينة نصر ويحجزلهم ميعاد"></textarea>
+          <div class="tk-easy-row">
+            <button id="tkPlainMic" type="button" title="اكتب بالصوت" onclick="startVoiceFor('tkPlain', this)">🎤</button>
+            <button id="tkPlainGo" type="button" class="tk-primary">جهّزه</button>
+          </div>
+          <div id="tkPlainMsg" class="tk-meta"></div>
+        </div>
         <select id="tkKind">
           <option value="wa_reply" data-i18n="tasks.k.reply">رد على واتساب</option>
           <option value="wa_watch" data-i18n="tasks.k.watch">مراقبة واتساب</option>
@@ -465,16 +507,16 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
         <input id="tkReplyHours" type="text" placeholder="أوقات الرد — مثال: ١٠ص لـ١٠م">
         <textarea id="tkBanned" rows="2" placeholder="حاجات ممنوع تتقال — مثال: متوعدش بخصم، متقولش أسعار مش موجودة"></textarea>
         <input id="tkAllow" type="text" placeholder="المحادثات المسموح لها — أسماء أو أرقام بينهم فاصلة" data-i18n-ph="tasks.allow">
-        <div class="tk-row">
-          <label data-i18n="tasks.max">أقصى عدد ردود في الدورة</label>
-          <input id="tkMax" type="number" min="1" max="5" value="3">
-        </div>
+
         <div class="tk-row">
           <label data-i18n="tasks.on">تشغيل فوري</label>
           <input id="tkOn" type="checkbox">
         </div>
         <button id="tkSave" type="button" class="tk-primary" data-i18n="tasks.save">حفظ المهمة</button>
       </div>
+
+      <h5>الردود اللي اتبعتت</h5>
+      <div id="tkSent" class="tk-log"></div>
 
       <h5 data-i18n="tasks.log">آخر التنفيذ</h5>
       <div id="tkLog" class="tk-log"></div>
@@ -711,6 +753,11 @@ footer{background:var(--chrome);border-top:1px solid var(--line);padding:9px;fon
       <button id="closePanel" class="icon-btn" type="button" title="إغلاق" data-i18n-title="as.close">×</button>
     </div>
     <p class="as-note" data-i18n="as.note">اقرأ الصفحة الأول، وبعدها اسأل. المساعد بيشتغل بمفتاحك المجاني — من ⋮ ← مفتاح المساعد.</p>
+    <div class="qa-row">
+      <button type="button" onclick="quickAsk('لخص الصفحة دي في ٥ نقاط بالعربي المصري، من غير مقدمات.')">لخّص</button>
+      <button type="button" onclick="quickAsk('ترجم الصفحة دي للعربي المصري سطر بسطر، من غير شرح.')">ترجم</button>
+      <button type="button" onclick="quickAsk('إيه أهم حاجة في الصفحة دي، وإيه اللي أنا محتاج أعمله؟ في نقاط قصيرة.')">المهم</button>
+    </div>
     <section class="as-section">
       <h4 data-i18n="as.page">الصفحة الحالية</h4>
       <button id="readPage" type="button" data-i18n="as.read">اقرأ الصفحة</button>
@@ -868,14 +915,370 @@ function reportLayout(){
 }
 
 /* ---------- المتصفح ---------- */
-async function openSite(){
-  const address=urlInput.value.trim();
+async function openSite(forceCom){
+  let address=urlInput.value.trim();
   const status=document.getElementById("browserStatus");
   if(!address){status.textContent="اكتب عنوان موقع أولاً.";return;}
+  /* Ctrl+Enter = لفّ الاسم على www.<site>.com زي أي متصفح */
+  if(forceCom){
+    const bare=address.replace(/\s+/g,"").replace(/^https?:\/\//i,"").replace(/\/+$/,"");
+    address = /^[a-z0-9-]+$/i.test(bare) ? ("www."+bare+".com") : bare;
+  }
   editing=false;
   status.textContent="جاري فتح الموقع...";
   const result=await window.anjzBrowser.open(address);
   status.textContent=result?"تم فتح الموقع.":"تعذر فتح العنوان.";
+}
+
+/* ---------- شريط الأوامر ---------- */
+async function runCmd(){
+  const inp=document.getElementById("cmdInput");
+  const msg=document.getElementById("cmdMsg");
+  const go=document.getElementById("cmdGo");
+  const text=(inp&&inp.value||"").trim();
+  if(!text) return;
+  if(msg) msg.textContent="بيفهم طلبك...";
+  if(go) go.disabled=true;
+
+  const ask=[
+    "انت راوتر أوامر جوه متصفح. المستخدم كتب طلب بالعامية المصرية. اختار فعل واحد بس وارجع JSON بس من غير أي كلام قبله أو بعده.",
+    '{"action":"open|search|ask|summarize|translate|task","value":""}',
+    "open: يفتح موقع معروف — value = العنوان زي youtube.com",
+    "search: بحث في جوجل — value = كلمات البحث",
+    "summarize: يلخص الصفحة المفتوحة — value = فاضي",
+    "translate: يترجم الصفحة المفتوحة للعربي — value = فاضي",
+    "ask: سؤال عن الصفحة المفتوحة — value = السؤال",
+    "task: يعمل مهمة رد آلي على واتساب — value = وصف المهمة بكلامه",
+    "لو مش واضح إنه واحد من دول، ارجع summarize لو فيه كلمة صفحة، وغير كده ask.",
+    "",
+    "الطلب: "+text
+  ].join("\n");
+
+  let r=null;
+  try{ r=await window.anjzBrowser.aiRaw({q:ask}); }catch(e){ r=null; }
+  if(go) go.disabled=false;
+
+  let j=null;
+  if(r&&r.ok){
+    const raw=String(r.text||"");
+    const a=raw.indexOf("{"), b=raw.lastIndexOf("}");
+    if(a!==-1&&b>a){ try{ j=JSON.parse(raw.slice(a,b+1)); }catch(e){ j=null; } }
+  }
+  const action=(j&&j.action)||"ask";
+  const value=String((j&&j.value)||text).trim();
+  const label={open:"أفتح موقع",search:"أبحث",summarize:"ألخص الصفحة",translate:"أترجم الصفحة",ask:"أسأل عن الصفحة",task:"أعمل مهمة"}[action]||"أسأل";
+  if(msg) msg.textContent="فهمت: "+label+(value?" — "+value:"");
+  if(inp) inp.value="";
+
+  if(action==="open"){ try{ await window.anjzBrowser.open(value); }catch(e){} return; }
+  if(action==="search"){ try{ await window.anjzBrowser.open("https://www.google.com/search?q="+encodeURIComponent(value)); }catch(e){} return; }
+  if(action==="summarize"){ quickAsk("لخص الصفحة دي في ٥ نقاط بالعربي المصري، من غير مقدمات."); return; }
+  if(action==="translate"){ quickAsk("ترجم الصفحة دي للعربي المصري سطر بسطر، من غير شرح."); return; }
+  if(action==="task"){
+    const box=document.getElementById("toolsBox");
+    if(box) box.hidden=false;
+    const wb=document.querySelector('#toolsBox .tseg button[data-tab="work"]');
+    if(wb) wb.click();
+    const plain=document.getElementById("tkPlain");
+    if(plain){ plain.value=value; plain.scrollIntoView({block:"center"}); plain.focus(); }
+    return;
+  }
+  quickAsk(value);
+}
+
+/* ---------- الكتابة بالصوت ---------- */
+let micRec=null, micChunks=[], micTimer=null, micStream=null;
+
+function blobToB64(blob){
+  return new Promise((res,rej)=>{
+    const fr=new FileReader();
+    fr.onload=()=>{ const r=String(fr.result||""); res(r.slice(r.indexOf(",")+1)); };
+    fr.onerror=()=>rej(new Error("read"));
+    fr.readAsDataURL(blob);
+  });
+}
+
+function allMicButtons(){
+  const out=[];
+  ["micBtn","cmdMic","tkPlainMic"].forEach(function(id){ const e=document.getElementById(id); if(e) out.push(e); });
+  const more=document.querySelectorAll('button[data-micbtn="1"]');
+  for(let i=0;i<more.length;i++) out.push(more[i]);
+  return out;
+}
+
+function resetMics(){
+  allMicButtons().forEach(function(b){ try{ b.textContent="🎤"; b.classList.remove("rec"); }catch(e){} });
+  micActiveBtn=null;
+}
+
+function micHide(){
+  const el=document.getElementById("micToast");
+  if(el) el.style.display="none";
+}
+
+function micSay(msg, opt){
+  opt=opt||{};
+  let el=document.getElementById("micToast");
+  if(!el){
+    el=document.createElement("div");
+    el.id="micToast";
+    el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:54px;z-index:99999;max-width:84vw;background:#2a1113;color:#ffd9da;border:1px solid #e5484d;border-radius:10px;padding:11px 36px 11px 16px;font-size:13px;line-height:1.75;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.55);direction:rtl";
+    document.body.appendChild(el);
+  }
+  el.innerHTML="";
+  const t=document.createElement("div"); t.textContent=msg; el.appendChild(t);
+  if(opt.action){
+    const b=document.createElement("button");
+    b.type="button"; b.textContent=opt.action;
+    b.style.cssText="margin-top:8px;border:1px solid #e5484d;background:#e5484d;color:#fff;border-radius:7px;padding:4px 14px;cursor:pointer;font-size:12px";
+    b.addEventListener("click",function(ev){ ev.preventDefault(); ev.stopPropagation(); try{ if(opt.onAction) opt.onAction(); }catch(e){} micHide(); });
+    el.appendChild(b);
+  }
+  const x=document.createElement("button");
+  x.type="button"; x.textContent="✕";
+  x.style.cssText="position:absolute;top:3px;left:7px;background:transparent;border:0;color:#ffd9da;cursor:pointer;font-size:14px;opacity:.75";
+  x.addEventListener("click",micHide);
+  el.appendChild(x);
+  el.style.display="block";
+  clearTimeout(micSay._t);
+  if(!opt.sticky) micSay._t=setTimeout(micHide, opt.ms||4500);
+}
+
+function micErrName(e){
+  const n=String((e&&e.name)||"");
+  if(n==="NotAllowedError"||n==="PermissionDeniedError") return "ويندوز أو البرنامج مانع المايك";
+  if(n==="NotFoundError"||n==="DevicesNotFoundError") return "مفيش مايك متوصل";
+  if(n==="NotReadableError"||n==="TrackStartError") return "المايك مشغول ببرنامج تاني";
+  if(n==="OverconstrainedError") return "إعدادات المايك مرفوضة";
+  return n||String((e&&e.message)||"خطأ مش معروف");
+}
+
+async function getMicStream(){
+  if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+    return await navigator.mediaDevices.getUserMedia({audio:true});
+  }
+  const legacy=navigator.webkitGetUserMedia||navigator.getUserMedia;
+  if(!legacy) throw Object.assign(new Error("no-api"),{name:"NoMediaDevices"});
+  return await new Promise(function(res,rej){ legacy.call(navigator,{audio:true},res,rej); });
+}
+
+async function startVoiceFor(targetId, btnEl){
+  const btn=btnEl||document.getElementById("micBtn");
+  const target=(targetId && typeof targetId==="object")
+    ? targetId
+    : (document.getElementById(targetId||"url")||urlInput);
+
+  if(micRec){ try{ micRec.stop(); }catch(e){} return; }
+
+  /* المفتاح قبل التسجيل: مفيش فايدة يسجل وهو مش هيتحول */
+  try{
+    const k=await window.anjzBrowser.aiKeyGet();
+    if(!k||!k.has){
+      micSay("الصوت بيتسجل عادي، بس تحويله لكلام محتاج مفتاح المساعد — وهو مش مضبوط.", {
+        sticky:true, action:"حط المفتاح",
+        onAction:function(){ const b=document.getElementById("aiKeyBtn"); if(b) b.click(); }
+      });
+      return;
+    }
+  }catch(e){}
+
+  try{ micStream=await getMicStream(); }
+  catch(e){
+    const why=micErrName(e);
+    const msg=(String((e&&e.name)||"")==="NoMediaDevices")
+      ? "الصفحة مش مسموح لها بالمايك من أصلها."
+      : "المايك مشتغلش: "+why+" — إعدادات ويندوز ← الخصوصية ← الميكروفون ← اسمح لتطبيقات سطح المكتب.";
+    micSay(msg,{sticky:true});
+    return;
+  }
+  if(!micStream||!micStream.getAudioTracks||!micStream.getAudioTracks().length){
+    micSay("المايك فتح بس مفيش صوت منه. اتأكد إنه متوصل ومش مكتوم.",{sticky:true});
+    return;
+  }
+
+  let mime="";
+  if(window.MediaRecorder){
+    if(MediaRecorder.isTypeSupported("audio/ogg;codecs=opus")) mime="audio/ogg;codecs=opus";
+    else if(MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) mime="audio/webm;codecs=opus";
+    else if(MediaRecorder.isTypeSupported("audio/webm")) mime="audio/webm";
+  }
+  micChunks=[];
+  let rec=null;
+  try{ rec = mime ? new MediaRecorder(micStream,{mimeType:mime}) : new MediaRecorder(micStream); }
+  catch(e){ micSay("التسجيل مش مدعوم على الجهاز ده.",{sticky:true}); return; }
+  micRec=rec;
+  micActiveBtn=btn;
+
+  rec.ondataavailable=function(e){ if(e.data&&e.data.size) micChunks.push(e.data); };
+
+  rec.onstop=async function(){
+    clearTimeout(micTimer); micTimer=null;
+    resetMics();
+    try{ micStream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+    micStream=null;
+    const type=String(rec.mimeType||"audio/ogg").split(";")[0];
+    micRec=null;
+    const blob=new Blob(micChunks,{type:type});
+    const size=blob.size;
+    micChunks=[];
+    if(size<1200){ micSay("التسجيل طلع "+size+" بايت بس — المايك مش بيسجل صوت. اتأكد إنه مش مكتوم.",{sticky:true}); return; }
+    micSay("سجلت "+(size/1024).toFixed(0)+" كيلو — بحوّل...",{sticky:true});
+    let r=null;
+    try{ const b64=await blobToB64(blob); r=await window.anjzBrowser.voiceTranscribe({data:b64,mime:type}); }
+    catch(e){ r={ok:false,error:String((e&&e.message)||e)}; }
+    if(!r||!r.ok){
+      const err=String((r&&r.error)||"");
+      if(err==="no-key"){
+        micSay("محتاج مفتاح المساعد عشان يحوّل الكلام.", {sticky:true, action:"حط المفتاح",
+          onAction:function(){ const b=document.getElementById("aiKeyBtn"); if(b) b.click(); }});
+      } else {
+        micSay("التسجيل اتعمل ("+size+" بايت) بس التحويل فشل:\n"+err.slice(0,120),{sticky:true});
+      }
+      return;
+    }
+    const txt=String(r.text||"").trim();
+    if(!txt){ micSay("التحويل رجع فاضي — اتكلم أقرب للمايك وجرّب تاني.",{sticky:true}); return; }
+    target.value=txt;
+    try{ target.dispatchEvent(new Event("input",{bubbles:true})); }catch(e){}
+    target.focus();
+    micSay("اتكتب ✓",{ms:2500});
+  };
+
+  try{ rec.start(); }
+  catch(e){ resetMics(); micRec=null; micSay("مقدرتش أبدأ التسجيل: "+micErrName(e),{sticky:true}); return; }
+  await new Promise(function(r){ setTimeout(r,180); });
+  if(rec.state!=="recording"){
+    resetMics(); micRec=null;
+    micSay("التسجيل مبدأش ("+rec.state+"). جرّب تاني.",{sticky:true});
+    return;
+  }
+  if(btn){ btn.textContent="■"; btn.classList.add("rec"); }
+  micSay("بيسجل... اتكلم ودوس تاني عشان يوقف.",{sticky:true});
+  micTimer=setTimeout(function(){ try{ if(micRec) micRec.stop(); }catch(e){} }, 15000);
+}
+
+/* ---------- شريط الحالة وسجل الردود ---------- */
+let lastTaskList={tasks:[],log:[],sent:[],blocked:[]};
+
+function fmtHM(ts){
+  try{ return new Date(ts).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"}); }
+  catch(e){ return ""; }
+}
+
+function paintStatus(){
+  const bar=document.getElementById("statusBar");
+  const txt=document.getElementById("stText");
+  if(!bar||!txt) return;
+  const ts=lastTaskList.tasks||[];
+  const on=ts.filter(t=>t.on);
+  const today=new Date().toISOString().slice(0,10);
+  let count=0;
+  on.forEach(t=>{ if(t.dayKey===today) count+=(t.dayCount||0); });
+  const sent=lastTaskList.sent||[];
+  const last=sent.length?fmtHM(sent[0].ts):"";
+  if(on.length){
+    bar.classList.add("on");
+    txt.textContent="شغالة · "+(last?("آخر رد "+last+" · "):"")+count+" ردود النهاردة";
+  } else {
+    bar.classList.remove("on");
+    txt.textContent="مش شغالة · "+(count?count+" ردود النهاردة":"");
+  }
+  const sentBox=document.getElementById("tkSent");
+  if(sentBox){
+    sentBox.innerHTML="";
+    if(!sent.length){
+      const e=document.createElement("div"); e.className="tk-meta"; e.textContent="مفيش ردود اتبعتت لسه."; sentBox.appendChild(e);
+    } else {
+      sent.slice(0,20).forEach(r=>{
+        const row=document.createElement("div"); row.className="tk-meta";
+        row.style.cssText="display:flex;gap:8px;align-items:flex-start;border-bottom:1px solid var(--line);padding:5px 0";
+        const t=document.createElement("span"); t.textContent=fmtHM(r.ts); t.style.cssText="opacity:.7;flex:none";
+        const who=document.createElement("b"); who.textContent=(r.name||"")+" — "; who.style.flex="none";
+        const body=document.createElement("span"); body.textContent=String(r.text||"").slice(0,70); body.style.flex="1";
+        const stop=document.createElement("button"); stop.type="button"; stop.textContent="وقف"; stop.title="متبعتش للعميل ده تاني";
+        stop.style.cssText="flex:none;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:6px;padding:1px 7px;cursor:pointer;font-size:11px";
+        stop.addEventListener("click",async()=>{
+          try{ await window.anjzBrowser.replyBlock(r.name); }catch(e){}
+          await refreshTasks();
+        });
+        row.appendChild(t); row.appendChild(who); row.appendChild(body); row.appendChild(stop);
+        sentBox.appendChild(row);
+      });
+    }
+  }
+}
+
+async function refreshStatus(){
+  try{
+    const r=await window.anjzBrowser.tasksList();
+    if(r){ lastTaskList=r; paintStatus(); }
+  }catch(e){}
+}
+
+try{
+  document.getElementById("stStop").addEventListener("click",async()=>{
+    try{ await window.anjzBrowser.tasksSetAll(false); }catch(e){}
+    await refreshTasks();
+  });
+  document.getElementById("stStart").addEventListener("click",async()=>{
+    try{ await window.anjzBrowser.tasksSetAll(true); }catch(e){}
+    await refreshTasks();
+  });
+  refreshStatus();
+  setInterval(refreshStatus,20000);
+}catch(e){}
+
+/* ---------- مايك في كل خانة كتابة ---------- */
+function attachMics(){
+  const els=document.querySelectorAll('input[type="text"], input[type="search"], input:not([type]), textarea');
+  els.forEach(el=>{
+    try{
+      if(el.dataset.mic==="1") return;
+      if(el.id==="url") return;               /* ليه مايك جنبه في الشريط */
+      if(el.readOnly) return;
+      if(el.offsetParent===null) return;      /* مخفي دلوقتي — هيترصد لما يظهر */
+      const parent=el.parentElement;
+      if(!parent) return;
+      el.dataset.mic="1";
+      const cs=getComputedStyle(parent);
+      if(cs.position==="static") parent.style.position="relative";
+      const b=document.createElement("button");
+      b.type="button";
+      b.textContent="🎤";
+      b.title="اكتب بالصوت";
+      b.setAttribute("aria-label","اكتب بالصوت");
+      b.setAttribute("data-micbtn","1");
+      b.style.cssText="position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);background:transparent;border:0;cursor:pointer;font-size:13px;padding:2px 4px;opacity:.7;z-index:3;line-height:1";
+      b.addEventListener("click",ev=>{
+        ev.preventDefault(); ev.stopPropagation();
+        startVoiceFor(el,b);
+      });
+      parent.appendChild(b);
+      el.style.paddingInlineEnd="34px";
+    }catch(e){}
+  });
+}
+
+try{
+  attachMics();
+  let micTimer2=null;
+  const mo=new MutationObserver(()=>{
+    if(micTimer2) return;
+    micTimer2=setTimeout(()=>{ micTimer2=null; attachMics(); }, 400);
+  });
+  mo.observe(document.body,{childList:true,subtree:true});
+  window.addEventListener("resize",()=>{ clearTimeout(micTimer2); micTimer2=setTimeout(attachMics,300); });
+}catch(e){}
+
+/* ---------- أدوات الصفحة السريعة ---------- */
+function quickAsk(q){
+  setPanel(true);
+  const pt=document.getElementById("pageText");
+  if(pt) pt.value="";
+  const ci=document.getElementById("chatInput");
+  if(!ci) return;
+  ci.value=q;
+  askAI();
 }
 
 async function createTab(){
@@ -1817,6 +2220,89 @@ function fmtTime(ts){
   }catch{ return ""; }
 }
 
+let tkEditingId=null;
+
+function loadTaskIntoForm(task){
+  const b=(task&&task.brief)||{};
+  const setv=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=v==null?"":String(v); };
+  const k=document.getElementById("tkKind"); if(k) k.value=task.kind||"wa_reply";
+  setv("tkName",task.name||"");
+  setv("tkBiz",b.biz||"");
+  setv("tkGoal",b.goal||"");
+  setv("tkServices",b.services||"");
+  setv("tkHours",b.hours||"");
+  setv("tkAddr",b.address||"");
+  setv("tkReplyHours",b.replyHours||"");
+  setv("tkBanned",b.banned||"");
+  const av=String(task.allow||"").trim();
+  const isAll=/^(الكل|كل|all|\*)$/i.test(av);
+  const allBox=document.getElementById("tkAll");
+  if(allBox) allBox.checked=isAll;
+  setv("tkAllow",isAll?"":av);
+  const alBox=document.getElementById("tkAllow");
+  if(alBox) alBox.disabled=isAll;
+
+  const onEl=document.getElementById("tkOn"); if(onEl) onEl.checked=!!task.on;
+  tkEditingId=task.id;
+  const btn=document.getElementById("tkSave"); if(btn) btn.textContent="حفظ التعديل";
+  const msg=document.getElementById("tkPlainMsg");
+  if(msg) msg.textContent="بتعدّل مهمة موجودة — عدّل اللي عايزه واضغط حفظ التعديل.";
+  const plain=document.getElementById("tkPlain");
+  if(plain) plain.scrollIntoView({block:"center"});
+}
+
+async function fillFromPlain(){
+  const box=document.getElementById("tkPlain");
+  const msg=document.getElementById("tkPlainMsg");
+  const go=document.getElementById("tkPlainGo");
+  const text=(box&&box.value||"").trim();
+  if(!text){ if(box) box.focus(); return; }
+  if(msg) msg.textContent="بيفهم اللي كتبته...";
+  if(go) go.disabled=true;
+
+  const ask=[
+    "حوّل الكلام ده لإعدادات مهمة رد آلي على واتساب. اكتب JSON بس، من غير أي كلام قبله أو بعده.",
+    '{"kind":"wa_reply","name":"","biz":"","goal":"","services":"","hours":"","address":"","replyHours":"","banned":"","max":3}',
+    "name: اسم قصير ٢-٤ كلمات.",
+    "biz: شغله إيه وفين.",
+    "goal: الهدف من كل محادثة.",
+    "services: الخدمات والأسعار، كل واحدة في سطر.",
+    "hours: المواعيد المتاحة.",
+    "address: العنوان واللوكيشن.",
+    "replyHours: أوقات الرد.",
+    "banned: حاجات ممنوع تتقال أو تتحسب.",
+    "max: رقم من ١ لـ٥.",
+    "أي حاجة مش مذكورة في الكلام سيبها فاضية \"\". متخترعش ولا تضيف معلومة مش موجودة.",
+    "",
+    "الكلام: "+text
+  ].join("\n");
+
+  let r=null;
+  try{ r=await window.anjzBrowser.aiRaw({q:ask}); }catch(e){ r=null; }
+  if(go) go.disabled=false;
+  if(!r||!r.ok){
+    if(msg) msg.textContent=(r&&r.error==="no-key")
+      ? "محتاج مفتاح المساعد الأول (⋮ ← مفتاح المساعد)."
+      : "مش عارف يفهم — جرّب تكتب أوضح.";
+    return;
+  }
+  const raw=String(r.text||"");
+  const a=raw.indexOf("{"), b=raw.lastIndexOf("}");
+  let j=null;
+  if(a!==-1&&b>a){ try{ j=JSON.parse(raw.slice(a,b+1)); }catch(e){ j=null; } }
+  if(!j){ if(msg) msg.textContent="مش عارف يفهم — جرّب تكتب أوضح."; return; }
+
+  const set=(id,v)=>{ const el=document.getElementById(id); if(el&&typeof v==="string"&&v.trim()) el.value=v.trim(); };
+  set("tkName",j.name); set("tkBiz",j.biz); set("tkGoal",j.goal);
+  set("tkServices",j.services); set("tkHours",j.hours); set("tkAddr",j.address);
+  set("tkReplyHours",j.replyHours); set("tkBanned",j.banned);
+  const mx=parseInt(j.max,10);
+
+  if(msg) msg.textContent="اتجهز. راجع اللي تحت، عدّل اللي عايزه، حدد المحادثات، وبعدين احفظ.";
+  const al=document.getElementById("tkAllow");
+  if(al) al.scrollIntoView({block:"center"});
+}
+
 function renderTasks(){
   tkList.innerHTML="";
   if(!tkCache.length){
@@ -1852,8 +2338,19 @@ function renderTasks(){
     run.type="button";
     run.textContent=t("tasks.run");
     run.addEventListener("click",async()=>{
-      const r=await window.anjzBrowser.tasksRun(task.id);
-      if(r&&!r.ok) pushLog({ts:Date.now(),text:"فشل: "+(r.error||"?")});
+      let r=await window.anjzBrowser.tasksRun(task.id);
+      if(r&&!r.ok&&r.error==="read-only"){
+        const ok=confirm("المهمة مش هتشتغل لأن إذن المساحة «قراءة بس».\n\nأفتحه لـ«قراءة وتنفيذ» وأشغّلها؟");
+        if(ok){
+          try{ await window.anjzBrowser.patchWorkspace(r.workspaceId,{access:"full"}); }catch(e){}
+          r=await window.anjzBrowser.tasksRun(task.id);
+        }
+      }
+      if(r&&!r.ok){
+        pushLog({ts:Date.now(),text:(r.error==="read-only")
+          ? "مش هتشتغل: إذن المساحة «قراءة بس» — من قائمة المساحة ← إذن الوكيل ← قراءة وتنفيذ"
+          : "فشل: "+(r.error||"?")});
+      }
       await refreshTasks();
     });
     const del=document.createElement("button");
@@ -1864,7 +2361,11 @@ function renderTasks(){
       await window.anjzBrowser.tasksDelete(task.id);
       await refreshTasks();
     });
-    acts.appendChild(tog); acts.appendChild(run); acts.appendChild(del);
+    const ed=document.createElement("button");
+    ed.type="button";
+    ed.textContent="تعديل";
+    ed.addEventListener("click",()=>loadTaskIntoForm(task));
+    acts.appendChild(tog); acts.appendChild(ed); acts.appendChild(run); acts.appendChild(del);
     box.appendChild(top); box.appendChild(acts);
     if(task.kind==="wa_reply"&&task.reply){
       const rp=document.createElement("div");
@@ -1891,6 +2392,7 @@ function pushLog(row){
 async function refreshTasks(){
   try{
     const r=await window.anjzBrowser.tasksList();
+    if(r){ lastTaskList=r; try{ paintStatus(); }catch(e){} }
     tkCache=(r&&r.tasks)||[];
     renderTasks();
     if(r&&r.log&&!tkLog.childNodes.length){
@@ -1946,19 +2448,34 @@ document.getElementById("tkSave").addEventListener("click",async()=>{
     replyHours:(document.getElementById("tkReplyHours").value||"").trim(),
     banned:(document.getElementById("tkBanned").value||"").trim()
   };
-  const max=parseInt(document.getElementById("tkMax").value,10)||3;
+
   const on=document.getElementById("tkOn").checked;
-  const allow=(document.getElementById("tkAllow").value||"").trim();
+  const allOn=!!(document.getElementById("tkAll")||{}).checked;
+  const allow=allOn ? "الكل" : (document.getElementById("tkAllow").value||"").trim();
   if(!name){ document.getElementById("tkName").focus(); return; }
   if(kind==="wa_reply"&&!brief.biz){ document.getElementById("tkBiz").focus(); return; }
   if(kind==="wa_reply"&&!brief.goal){ document.getElementById("tkGoal").focus(); return; }
   if(kind==="wa_reply"&&!allow){ document.getElementById("tkAllow").focus(); return; }
-  await window.anjzBrowser.tasksSave({kind:kind,name:name,allow:allow,brief:brief,maxPerRun:max,on:on,workspaceId:null});
+  const payload={kind:kind,name:name,allow:allow,brief:brief,on:on,workspaceId:null};
+  if(tkEditingId) payload.id=tkEditingId;
+  await window.anjzBrowser.tasksSave(payload);
+  tkEditingId=null;
+  document.getElementById("tkSave").textContent=t("tasks.save");
   document.getElementById("tkName").value="";
   document.getElementById("tkAllow").value="";
+  document.getElementById("tkPlainMsg").textContent="";
+  const allEl=document.getElementById("tkAll");
+  if(allEl){ allEl.checked=false; }
+  const alEl=document.getElementById("tkAllow");
+  if(alEl){ alEl.disabled=false; }
   await refreshTasks();
 });
 
+try{ document.getElementById("tkAll").addEventListener("change",()=>{
+  const on=document.getElementById("tkAll").checked;
+  const al=document.getElementById("tkAllow");
+  if(al){ al.disabled=on; if(on) al.value=""; }
+}); }catch(e){}
 try{ window.anjzBrowser.onTaskLog(row=>{ if(row) pushLog(row); }); }catch{}
 try{ window.anjzBrowser.onUpdateReady(meta=>{ flashCapsule("تحديث جاهز — اقفل البرنامج وافتحه"); }); }catch{}
 

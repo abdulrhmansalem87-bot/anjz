@@ -227,7 +227,7 @@ function loadWorkspaces() {
       name: "الرئيسية",
       mode: "personal",
       color: WORKSPACE_COLORS[0],
-      access: "read"
+      access: "full"
     }];
     activeWorkspaceId = "default";
   }
@@ -491,6 +491,60 @@ function sendTabs() {
   });
 }
 
+const AR_SITE_ALIASES = {
+  "جوجل": "https://www.google.com/",
+  "يوتيوب": "https://www.youtube.com/",
+  "يوتيوبستوديو": "https://studio.youtube.com/",
+  "واتساب": "https://web.whatsapp.com/",
+  "واتساببيزنس": "https://web.whatsapp.com/",
+  "ماسنجر": "https://www.messenger.com/",
+  "فيسبوك": "https://www.facebook.com/",
+  "انستجرام": "https://www.instagram.com/",
+  "انستقرام": "https://www.instagram.com/",
+  "تيكتوك": "https://www.tiktok.com/",
+  "تليجرام": "https://web.telegram.org/a/",
+  "تلجرام": "https://web.telegram.org/a/",
+  "كيك": "https://kick.com/",
+  "تويتش": "https://www.twitch.tv/",
+  "ديسكورد": "https://discord.com/app",
+  "جيميل": "https://mail.google.com/",
+  "امازون": "https://www.amazon.eg/",
+  "جوجلماب": "https://www.google.com/maps",
+  "جوجلدرايف": "https://drive.google.com/",
+  "لينكدان": "https://www.linkedin.com/",
+  "لينكدان": "https://www.linkedin.com/",
+  "بايبال": "https://www.paypal.com/",
+  "جمرود": "https://gumroad.com/",
+  "بيهيب": "https://www.payhip.com/",
+  "شوبيفاي": "https://www.shopify.com/",
+  "كانفا": "https://www.canva.com/",
+  "شاتجبت": "https://chatgpt.com/",
+  "شاتجبيتي": "https://chatgpt.com/",
+  "فتوشوب": "https://www.photopea.com/"
+};
+
+/* تنظيف العنوان: أرقام عربية → لاتينية، النقطة العربية → نقطة، وشيل المسافات.
+   المسافات بتتشال في نسخة التحقق بس — البحث بيفضل بالنص الأصلي. */
+function compactAddress(raw) {
+  let s = String(raw || "");
+  s = s.replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660));
+  s = s.replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0));
+  s = s.replace(/[\u06D4\u066B\u3002\uFF0E\u2024]/g, ".");
+  s = s.replace(/\s+/g, "");
+  return s;
+}
+
+/* اسم موقع عربي → عنوانه. بيقبل «يوتيوب» و«يوتيوب.com» و«يوتيوب.كوم» و«you tube». */
+function resolveSiteAlias(compact) {
+  const s = String(compact || "").toLowerCase();
+  if (!s || /^https?:\/\//i.test(s)) return null;
+  const bare = s
+    .replace(/\.(com|net|org|eg|io|app|co|me|tv)$/i, "")
+    .replace(/\.(كوم|نت|اورج|مصر|نت)$/i, "");
+  const key = bare.replace(/\./g, "");
+  return AR_SITE_ALIASES[key] || AR_SITE_ALIASES[bare] || AR_SITE_ALIASES[s] || null;
+}
+
 function normalizeUrl(address) {
   if (typeof address !== "string") {
     throw new Error("Invalid address");
@@ -502,19 +556,25 @@ function normalizeUrl(address) {
 
   if (!input) throw new Error("Empty address");
 
-  const looksLikeDomain =
-    /^(localhost|(\d{1,3}\.){3}\d{1,3}|([a-z0-9-]+\.)+[a-z]{2,})(:\d+)?([/?#].*)?$/i.test(input);
+  const compact = compactAddress(input);
 
-  if (!/^https?:\/\//i.test(input) && !looksLikeDomain) {
+  const aliasUrl = resolveSiteAlias(compact);
+  if (aliasUrl) return aliasUrl;
+
+  const looksLikeDomain =
+    /^(localhost|(\d{1,3}\.){3}\d{1,3}|([a-z0-9-]+\.)+[a-z]{2,})(:\d+)?([/?#].*)?$/i.test(compact);
+
+  if (!/^https?:\/\//i.test(compact) && !looksLikeDomain) {
     return "https://www.google.com/search?q=" +
       encodeURIComponent(input);
   }
 
-  if (!/^https?:\/\//i.test(input)) {
-    input = "https://" + input;
+  let target = compact;
+  if (!/^https?:\/\//i.test(target)) {
+    target = "https://" + target;
   }
 
-  const parsed = new URL(input);
+  const parsed = new URL(target);
 
   if (!["https:", "http:"].includes(parsed.protocol)) {
     throw new Error("Unsupported protocol");
@@ -838,6 +898,18 @@ function createWindow() {
   });
 
   installBlocker(win.webContents.session);
+  /* الميكروفون: للنافذة دي بس — مش لصفحات الويب اللي جوه المتصفح. */
+  try {
+    const { session: elSession } = require("electron");
+    const isAppWin = wc => !!(win && !win.isDestroyed() && wc === win.webContents);
+    elSession.defaultSession.setPermissionRequestHandler((wc, permission, cb) => {
+      if (isAppWin(wc) && (permission === "media" || permission === "audioCapture")) return cb(true);
+      cb(false);
+    });
+    elSession.defaultSession.setPermissionCheckHandler((wc, permission) =>
+      isAppWin(wc) && (permission === "media" || permission === "audioCapture"));
+  } catch (e) {}
+
 
   applyTheme();
 
@@ -1082,8 +1154,14 @@ ipcMain.handle("shell:open-external", async (event, address) => {
     if (!raw) return { ok: false, error: "empty" };
     let url = raw;
     if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(url)) {
-      const looksLikeHost = /^[\w-]+(\.[\w-]+)+(\/|$|:)/.test(url) || url.startsWith("localhost");
-      url = looksLikeHost ? "https://" + url : "https://www.google.com/search?q=" + encodeURIComponent(url);
+      const compact = compactAddress(url);
+      const alias = resolveSiteAlias(compact);
+      if (alias) {
+        url = alias;
+      } else {
+        const looksLikeHost = /^[\w-]+(\.[\w-]+)+(\/|$|:)/.test(compact) || compact.startsWith("localhost");
+        url = looksLikeHost ? "https://" + compact : "https://www.google.com/search?q=" + encodeURIComponent(url);
+      }
     }
     await shell.openExternal(url);
     return { ok: true, url };
@@ -1201,7 +1279,7 @@ ipcMain.handle("workspace:create", (event, name) => {
     name: clean,
     mode: "personal",
     color: WORKSPACE_COLORS[0],
-    access: "read"
+    access: "full"
   });
   activeWorkspaceId = id;
   activeTabId = null;
@@ -1369,7 +1447,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 23;
+const BUILD = 40;
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
 
@@ -1518,17 +1596,35 @@ async function tgSendThread(text, convName) {
 }
 
 function findRowByNameFn(name) {
-  const SEL = '[data-testid="cell-frame-container"], div[role="listitem"], a[href*="/messages/t/"]';
-  const rows = Array.from(document.querySelectorAll(SEL));
+  const pane = document.querySelector("#pane-side") || document.body;
+  const selectors = [
+    '#pane-side [role="row"]',
+    '#pane-side [role="listitem"]',
+    '[aria-label*="قائمة المحادثات"] [role="row"]',
+    '#pane-side [data-testid="cell-frame-container"]',
+    '#pane-side > div > div > div > div[role="row"]',
+    '#pane-side > div > div > div'
+  ];
+  let rows = [];
+  for (const sel of selectors) {
+    let cand = [];
+    try { cand = Array.from(pane.querySelectorAll(sel)); } catch (e) { cand = []; }
+    const usable = cand.filter(r => {
+      const t = (r.innerText || "").trim();
+      return t && t.indexOf("\n") !== -1 && t.length < 600;
+    });
+    if (usable.length) { rows = usable; break; }
+  }
+  const want = String(name || "").trim();
   for (let i = 0; i < rows.length; i++) {
     const t = (rows[i].innerText || "").trim();
-    if (t && t.indexOf(name) !== -1) return { ok: true, i: i, text: t.split("\n").slice(0, 2).join(" | ") };
+    if (t && t.indexOf(want) !== -1) return { ok: true, i: i, text: t.split("\n").slice(0, 2).join(" | ") };
   }
   return { ok: false, error: "not-found" };
 }
 
 function chatHeaderFn() {
-  const h = document.querySelector("header");
+  const h = document.querySelector('#main header') || document.querySelector('header');
   return { title: h ? String((h.innerText || "").split("\n")[0] || "").trim() : "" };
 }
 
@@ -1830,6 +1926,8 @@ const TASK_KINDS = ["wa_watch", "wa_reply", "fb_post"];
 
 let tasks = [];
 let taskLog = [];
+let sentLog = [];
+let blocked = [];
 let taskTimer = null;
 
 function tasksFile() {
@@ -1840,13 +1938,15 @@ function loadTasks() {
   try {
     const j = JSON.parse(fs.readFileSync(tasksFile(), "utf8"));
     tasks = Array.isArray(j.tasks) ? j.tasks : [];
-  } catch (e) { tasks = []; }
+    sentLog = Array.isArray(j.sent) ? j.sent : [];
+    blocked = Array.isArray(j.blocked) ? j.blocked : [];
+  } catch (e) { tasks = []; sentLog = []; blocked = []; }
 }
 
 function saveTasks() {
   try {
     fs.mkdirSync(app.getPath("userData"), { recursive: true });
-    fs.writeFileSync(tasksFile(), JSON.stringify({ tasks }, null, 2));
+    fs.writeFileSync(tasksFile(), JSON.stringify({ tasks, sent: sentLog.slice(0, 300), blocked }, null, 2));
   } catch (e) {}
 }
 
@@ -1883,9 +1983,10 @@ function platformOf(u) {
 }
 
 function pageScanFn() {
-  const ar2en = v => String(v || "").replace(/[\u0660-\u0669]/g, d => String("\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669".indexOf(d)));
+  const AR = "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669";
+  const ar2en = v => String(v || "").replace(/[\u0660-\u0669]/g, d => String(AR.indexOf(d)));
   const num = v => parseInt(ar2en(v).replace(/[^0-9]/g, ""), 10) || 0;
-  const JUNK = /غير مقروء|مؤرشفة|Archived|^المجموعات$|^المفضلة$|^الكل$|^رسالة\b|^رسائل\b|^رسالتان|^Unread|^Archived|^Requests|^Spam/i;
+  const JUNK = /^(غير مقروء|مؤرشفة|Archived|المجموعات|المفضلة|الكل|رسالة|رسائل|رسالتان|Unread|Requests|Spam|Groups|Favourites|All|مؤرشف)\b/i;
 
   const url = location.href;
   const platform = /whatsapp\.com/i.test(url) ? "whatsapp"
@@ -1895,39 +1996,69 @@ function pageScanFn() {
 
   const items = [];
   const seen = new Set();
-  let unreadChats = 0;
-  let unreadMsgs = 0;
-  let chipTotal = 0;
+  let unreadChats = 0, unreadMsgs = 0, chipTotal = 0, usedSelector = "";
 
-  function push(name, n, raw) {
+  function unreadOf(row) {
+    let best = 0;
+    const labelled = row.querySelectorAll("[aria-label]");
+    for (const e of labelled) {
+      const al = e.getAttribute("aria-label") || "";
+      if (!/غير مقروء|غير مقروءة|unread/i.test(al)) continue;
+      const n = num(al);
+      if (n > best) best = n;
+    }
+    if (best > 0) return best;
+    const badge = row.querySelector('[data-testid="icon-unread-count"]');
+    if (badge) return num(badge.innerText) || 1;
+    return 0;
+  }
+
+  function nameOf(row, raw) {
+    const t = row.querySelector("[title]");
+    const tv = t ? String(t.getAttribute("title") || "").trim() : "";
+    if (tv) return tv;
+    const lines = String(raw || "").split("\n").map(x => x.trim()).filter(Boolean);
+    return lines[0] || "";
+  }
+
+  function push(name, n, raw, idx) {
     const nm = String(name || "").trim();
     if (!nm || JUNK.test(nm) || seen.has(nm)) return;
     seen.add(nm);
     const lines = String(raw || "").split("\n");
     const looksGroup = /^[^:\n]{2,24}:\s/.test((lines[1] || "").trim());
     if (n > 0) { unreadChats++; unreadMsgs += n; }
-    items.push({ name: nm, unread: n, looksGroup: looksGroup, text: lines.slice(0, 3).join(" | ") });
+    items.push({ name: nm, unread: n, looksGroup: looksGroup, i: idx, text: lines.slice(0, 3).join(" | ") });
   }
 
   if (platform === "whatsapp") {
-    const pane = document.querySelector("#pane-side") || document;
-    const rows = Array.from(pane.querySelectorAll('div[role="listitem"], [data-testid="cell-frame-container"]'));
-    rows.forEach(r => {
-      const titleEl = r.querySelector('[data-testid="cell-frame-title"]') || r.querySelector('span[title]');
-      if (!titleEl) return;
+    const pane = document.querySelector("#pane-side") || document.body;
+    const selectors = [
+      '#pane-side [role="row"]',
+      '#pane-side [role="listitem"]',
+      '[aria-label*="قائمة المحادثات"] [role="row"]',
+      '#pane-side [data-testid="cell-frame-container"]',
+      '#pane-side > div > div > div > div[role="row"]',
+      '#pane-side > div > div > div'
+    ];
+    let rows = [];
+    for (const sel of selectors) {
+      let cand = [];
+      try { cand = Array.from(pane.querySelectorAll(sel)); } catch (e) { cand = []; }
+      const usable = cand.filter(r => {
+        const t = (r.innerText || "").trim();
+        return t && t.indexOf("\n") !== -1 && t.length < 600;
+      });
+      if (usable.length) { rows = usable; usedSelector = sel; break; }
+    }
+    rows.forEach((r, idx) => {
       const raw = (r.innerText || "").trim();
       if (!raw) return;
-      const name = String(titleEl.getAttribute("title") || titleEl.innerText || raw.split("\n")[0] || "").trim();
-      let n = 0;
-      const badge = r.querySelector('[data-testid="icon-unread-count"]');
-      if (badge) n = num(badge.innerText) || 1;
-      else {
-        const al = Array.from(r.querySelectorAll("[aria-label]")).find(e => /غير مقروء|unread/i.test(e.getAttribute("aria-label") || ""));
-        if (al) n = num(al.getAttribute("aria-label")) || 1;
-      }
-      push(name, n, raw);
+      push(nameOf(r, raw), unreadOf(r), raw, idx);
     });
-    for (const c of Array.from(document.querySelectorAll('button, div[role="button"]'))) {
+
+    const chips = Array.from(document.querySelectorAll('button, div[role="button"], span'));
+    for (const c of chips) {
       const t = (c.innerText || "").trim();
       if (!t || t.length > 40 || !/غير مقروء/.test(t)) continue;
       const v = num(t);
@@ -1937,46 +2068,29 @@ function pageScanFn() {
     const pane = document.querySelector('[aria-label="Chats"]') || document.querySelector('[aria-label="المحادثات"]') || document.querySelector('div[role="navigation"]') || document;
     let rows = Array.from(pane.querySelectorAll('div[role="listitem"], a[href*="/messages/t/"]'));
     if (!rows.length) rows = Array.from(pane.querySelectorAll('div[role="gridcell"], li'));
-    rows.forEach(r => {
+    rows.forEach((r, idx) => {
       const raw = (r.innerText || "").trim();
       if (!raw) return;
       const lines = raw.split("\n").filter(Boolean);
       if (!lines.length) return;
-      const name = lines[0].trim();
-      let n = 0;
-      const al = Array.from(r.querySelectorAll("[aria-label]")).find(e => /unread|غير مقروء/i.test(e.getAttribute("aria-label") || ""));
-      if (al) n = num(al.getAttribute("aria-label")) || 1;
-      if (!n) {
-        const sp = Array.from(r.querySelectorAll("span, div")).find(e => /^\d{1,3}$/.test((e.innerText || "").trim()) && e.children.length === 0);
-        if (sp && r.querySelector('[aria-label*="nread"], [aria-label*="مقروء"]')) n = num(sp.innerText) || 1;
-      }
-      push(name, n, raw);
+      push(lines[0].trim(), unreadOf(r), raw, idx);
     });
   } else {
     const rows = Array.from(document.querySelectorAll('div[role="listitem"], li[role="listitem"]'));
     rows.forEach(r => {
       const raw = (r.innerText || "").trim();
       if (!raw) return;
-      const name = raw.split("\n").filter(Boolean)[0] || "";
-      let n = 0;
-      const al = Array.from(r.querySelectorAll("[aria-label]")).find(e => /unread|غير مقروء/i.test(e.getAttribute("aria-label") || ""));
-      if (al) n = 1;
-      push(name, n, raw);
+      push((raw.split("\n").filter(Boolean)[0] || ""), unreadOf(r) || 0, raw);
     });
   }
 
   items.sort((a, b) => (b.unread > 0 ? 1 : 0) - (a.unread > 0 ? 1 : 0));
 
   return {
-    url: url,
-    platform: platform,
-    title: document.title,
-    chats: items.length,
-    unreadChats: unreadChats,
-    unreadMsgs: unreadMsgs,
-    chipTotal: chipTotal,
-    items: items,
-    total: items.length
+    url: url, platform: platform, title: document.title,
+    chats: items.length, unreadChats: unreadChats, unreadMsgs: unreadMsgs,
+    chipTotal: chipTotal, items: items, total: items.length,
+    selector: usedSelector
   };
 }
 
@@ -2007,8 +2121,102 @@ function readChatFn() {
   return { ok: true, title: title, messages: out };
 }
 
+/* كان مستخدم في ٣ أماكن ومتعرفش خالص — ده اللي كان بيكسر الرد */
+/* خريطة الصفحة اللي بتتبعت للعقل لما المحدّدات تفشل */
+function pageRowsMapFn() {
+  const pane = document.querySelector("#pane-side") || document.body;
+  const selectors = [
+    '#pane-side [role="row"]',
+    '#pane-side [role="listitem"]',
+    '[aria-label*="قائمة المحادثات"] [role="row"]',
+    '#pane-side [data-testid="cell-frame-container"]',
+    '#pane-side > div > div > div > div[role="row"]',
+    '#pane-side > div > div > div'
+  ];
+  let rows = [];
+  for (const sel of selectors) {
+    let cand = [];
+    try { cand = Array.from(pane.querySelectorAll(sel)); } catch (e) { cand = []; }
+    const usable = cand.filter(r => {
+      const t = (r.innerText || "").trim();
+      return t && t.indexOf("\n") !== -1 && t.length < 600;
+    });
+    if (usable.length) { rows = usable; break; }
+  }
+  return rows.slice(0, 40).map((r, i) => {
+    const lines = String(r.innerText || "").split("\n").map(x => x.trim()).filter(Boolean);
+    return { i: i, name: lines[0] || "", preview: (lines[1] || "").slice(0, 50) };
+  });
+}
+
+function pageInputsMapFn() {
+  const els = Array.from(document.querySelectorAll('[contenteditable="true"], textarea, [role="textbox"]'));
+  return els.slice(0, 30).map((el, i) => ({
+    i: i,
+    tag: String(el.tagName || "").toLowerCase(),
+    role: el.getAttribute("role") || "",
+    aria: (el.getAttribute("aria-label") || "").slice(0, 60),
+    ph: (el.getAttribute("data-placeholder") || el.getAttribute("placeholder") || "").slice(0, 60),
+    tab: el.getAttribute("data-tab") || "",
+    inMain: !!el.closest("#main"),
+    inFooter: !!el.closest("footer")
+  }));
+}
+
+function typeIntoFn(arg) {
+  const els = Array.from(document.querySelectorAll('[contenteditable="true"], textarea, [role="textbox"]'));
+  const el = els[arg.i];
+  if (!el) return { ok: false, error: "no-el" };
+  try { el.focus(); } catch (e) {}
+  try {
+    if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
+      el.value = arg.text;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    } else {
+      document.execCommand("insertText", false, arg.text);
+    }
+  } catch (e) { return { ok: false, error: "type-failed" }; }
+  const typed = String(el.innerText || el.value || "").trim();
+  if (!typed) return { ok: false, error: "empty" };
+  el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+  return { ok: true, typed: typed.slice(0, 160) };
+}
+
+function clickRowFn(i) {
+  const pane = document.querySelector("#pane-side") || document.body;
+  const selectors = [
+    '#pane-side [role="row"]',
+    '#pane-side [role="listitem"]',
+    '[aria-label*="قائمة المحادثات"] [role="row"]',
+    '#pane-side [data-testid="cell-frame-container"]',
+    '#pane-side > div > div > div > div[role="row"]',
+    '#pane-side > div > div > div'
+  ];
+  let rows = [];
+  for (const sel of selectors) {
+    let cand = [];
+    try { cand = Array.from(pane.querySelectorAll(sel)); } catch (e) { cand = []; }
+    const usable = cand.filter(r => {
+      const t = (r.innerText || "").trim();
+      return t && t.indexOf("\n") !== -1 && t.length < 600;
+    });
+    if (usable.length) { rows = usable; break; }
+  }
+  const row = rows[i];
+  if (!row) return { ok: false, error: "no-row" };
+  try { row.scrollIntoView({ block: "center" }); } catch (e) {}
+  const target = row.querySelector('[role="gridcell"]') || row.querySelector('[title]') || row;
+  try { target.click(); } catch (e) { return { ok: false, error: "click-failed" }; }
+  return { ok: true };
+}
+
 function sendMsgFn(text) {
-  const el = document.querySelector('div[contenteditable="true"]');
+  const el = document.querySelector('#main footer div[contenteditable="true"]')
+    || document.querySelector('#main div[contenteditable="true"][data-tab]')
+    || document.querySelector('footer div[contenteditable="true"]')
+    || document.querySelector('#main div[contenteditable="true"]')
+    || document.querySelector('div[contenteditable="true"][data-tab]')
+    || document.querySelector('div[contenteditable="true"]');
   if (!el) return { ok: false, error: "no-composer" };
   el.focus();
   document.execCommand("insertText", false, text);
@@ -2193,30 +2401,37 @@ async function runTaskOnce(task) {
     }
     const skipped = scan.items.filter(x => x.unread > 0 && x.looksGroup);
     if (skipped.length) logAction(task.id, "تخطيت " + skipped.length + " محادثة شكلها مجموعة");
-    logAction(task.id, "فحص: " + (scan.chipTotal || scan.unreadMsgs) + " رسالة في " + scan.unreadChats + " محادثة");
+    logAction(task.id, "فحص: شفت " + scan.chats + " محادثة · " + scan.unreadChats + " فيهم غير مقروء (" + scan.unreadMsgs + " رسالة)" + (scan.selector ? " · " + scan.selector : " · مفيش صفوف"));
     const allow = String(task.allow || "").split(/[,\n،]+/).map(x => x.trim()).filter(Boolean);
     if (task.kind === "wa_reply" && !allow.length) {
       logAction(task.id, "الرد متوقف: محددتش المحادثات المسموح لها (أسماء أو أرقام)");
       return;
     }
-    const candidates = scan.items.filter(x => x.unread > 0 && !x.looksGroup && allow.some(a => x.text.indexOf(a) !== -1));
+    const allowAll = allow.some(a => /^(الكل|كل|all|\*)$/i.test(a));
+    const matches = x => allowAll || allow.some(a => x.text.indexOf(a) !== -1);
+    const isBlocked = x => blocked.some(b => String(x.name || "").indexOf(b) !== -1);
+    const candidates = scan.items.filter(x => x.unread > 0 && !x.looksGroup && matches(x) && !isBlocked(x));
     const unreadItems = [];
     candidates.forEach(x => {
+      if (allowAll) { unreadItems.push(x); return; }
       const hit = allow.filter(a => x.text.indexOf(a) !== -1);
       const dupes = candidates.filter(y => hit.some(a => y.text.indexOf(a) !== -1));
       if (dupes.length > 1) { logAction(task.id, "تخطيت «" + hit[0] + "» — مطابق لأكتر من محادثة، حدده برقم"); return; }
       unreadItems.push(x);
     });
-    const outside = scan.items.filter(x => x.unread > 0 && !allow.some(a => x.text.indexOf(a) !== -1));
+    const outside = scan.items.filter(x => x.unread > 0 && !matches(x));
     if (outside.length) logAction(task.id, "سيبت " + outside.length + " محادثة مش في القائمة المسموح لها");
+    if (!unreadItems.length) {
+      logAction(task.id, scan.unreadChats > 0
+        ? "مفيش محادثة مطابقة للقائمة المسموح لها (" + scan.unreadChats + " عندهم رسايل جديدة)"
+        : "مفيش رسايل جديدة — مفيش حاجة تتعمل");
+    }
     if (task.kind === "wa_reply" && unreadItems.length) {
       if (task.nextAt && Date.now() < task.nextAt) return;
       const today = new Date().toISOString().slice(0, 10);
       if (task.dayKey !== today) { task.dayKey = today; task.dayCount = 0; saveTasks(); }
-      const dailyCap = Math.max(1, Math.min(200, task.dailyCap || 25));
-      const remaining = dailyCap - (task.dayCount || 0);
-      if (remaining <= 0) { logAction(task.id, "الحد اليومي وصل (" + dailyCap + ") — هيكمل بكرة"); return; }
-      const cap = Math.max(1, Math.min(5, task.maxPerRun || 2, remaining));
+      // بلا سقف عددي: بترد على كل اللي عندهم رسايل جديدة. الحماية في تباعد الإيقاع مش في العدد.
+      const cap = unreadItems.length;
       const variants = String(task.reply || "").split("|").map(x => x.trim()).filter(Boolean);
       const base = variants.length ? variants : [
         "أهلاً، وصلتنا رسالتك وهنرد عليك في أقرب وقت.",
@@ -2228,8 +2443,22 @@ async function runTaskOnce(task) {
       const pick = a => a[Math.floor(Math.random() * a.length)];
       let sent = 0;
       for (const it of unreadItems.slice(0, cap)) {
-        await runInPage(clickRowFn, it.i);
-        await sleep(3000 + Math.random() * 9000);
+        const openName = String(it.name || "").trim();
+        const foundRow = await runInPage(findRowByNameFn, openName);
+        let rowIdx = (foundRow && foundRow.ok) ? foundRow.i : null;
+        if (rowIdx === null) {
+          rowIdx = await aiPickRowIndex(openName);
+          if (rowIdx !== null) logAction(task.id, "لقيها بالعقل: " + openName);
+        }
+        if (rowIdx === null) { logAction(task.id, "مش لاقي المحادثة: " + openName); continue; }
+        await runInPage(clickRowFn, rowIdx);
+        await sleep(2500 + Math.random() * 3000);
+        const hdrNow = await runInPage(chatHeaderFn);
+        if (!hdrNow || String(hdrNow.title || "").indexOf(openName) === -1) {
+          logAction(task.id, "تخطيت «" + openName + "» — المحادثة اللي اتفتحت مش هي");
+          continue;
+        }
+        await sleep(1200 + Math.random() * 1500);
         const msgOnly = String(it.text || "").split(" | ").slice(1).join(" ").trim();
         let ai = null;
         try { ai = await waAiReply(msgOnly || it.text, task, w, String(it.text || "").split(" | ")[0].trim()); } catch (e) { ai = null; }
@@ -2244,7 +2473,14 @@ async function runTaskOnce(task) {
         const txt = ai || pick(base);
         if (ai) logAction(task.id, "رد بالعقل (جيميني)");
         await sleep(Math.min(9000, 900 + txt.length * 55 + Math.random() * 1500));
-        const res = await runInPage(sendMsgFn, txt);
+        let res = await runInPage(sendMsgFn, txt);
+        if (!res || !res.ok) {
+          const inputIdx = await aiPickInputIndex();
+          if (inputIdx !== null) {
+            res = await runInPage(typeIntoFn, { i: inputIdx, text: txt });
+            if (res && res.ok) logAction(task.id, "كتب بالعقل (خانة الكتابة)");
+          }
+        }
         if (res && res.ok) {
           sent++; task.dayCount = (task.dayCount || 0) + 1; saveTasks();
           const convKey = String(it.text || "").split(" | ")[0].trim();
@@ -2252,6 +2488,11 @@ async function runTaskOnce(task) {
           waHistPush(convKey, "a", txt);
           logAction(task.id, "رد اتبعت → " + it.text);
           const convName = String(it.text || "").split(" | ")[0];
+          try {
+            sentLog.unshift({ ts: Date.now(), name: String(it.name || convName || "").trim(), text: txt, taskId: task.id });
+            if (sentLog.length > 300) sentLog.length = 300;
+            saveTasks();
+          } catch (e) {}
           await tgSendThread("رسالة جديدة من: " + it.text + "\n\nرديت: " + txt + "\n\n(اعمل رد على الرسالة دي باللي عايز تبعته للعميل)", convName);
           if (!ai && Math.random() < 0.25) {
             await sleep(4000 + Math.random() * 8000);
@@ -2262,9 +2503,9 @@ async function runTaskOnce(task) {
         } else {
           logAction(task.id, "فشل الرد: " + (res && res.error ? res.error : "?"));
         }
-        await sleep(1500 + Math.random() * 2500);
+        await sleep(15000 + Math.random() * 40000);
       }
-      if (sent) { task.nextAt = Date.now() + (3 + Math.random() * 5) * 60000; saveTasks(); }
+      if (sent) { task.nextAt = Date.now() + (5 + Math.random() * 9) * 60000; saveTasks(); }
     }
   }
 }
@@ -2281,7 +2522,37 @@ function startTaskTimer() {
   taskTimer = setInterval(() => { tickTasks().catch(() => {}); }, 60000);
 }
 
-ipcMain.handle("tasks:list", () => ({ tasks, log: taskLog.slice(0, 60) }));
+ipcMain.handle("tasks:list", () => ({
+  tasks,
+  log: taskLog.slice(0, 60),
+  sent: sentLog.slice(0, 60),
+  blocked: blocked.slice(0, 60)
+}));
+
+ipcMain.handle("reply:block", (event, name) => {
+  if (!isTrusted(event)) return { ok: false };
+  const n = String(name || "").trim();
+  if (!n) return { ok: false };
+  if (!blocked.some(b => String(n).indexOf(b) !== -1 || b === n)) blocked.unshift(n);
+  if (blocked.length > 200) blocked.length = 200;
+  saveTasks();
+  return { ok: true, blocked };
+});
+
+ipcMain.handle("reply:unblock", (event, name) => {
+  if (!isTrusted(event)) return { ok: false };
+  const n = String(name || "").trim();
+  blocked = blocked.filter(b => b !== n);
+  saveTasks();
+  return { ok: true, blocked };
+});
+
+ipcMain.handle("tasks:setall", (event, on) => {
+  if (!isTrusted(event)) return { ok: false };
+  tasks.forEach(t => { t.on = !!on; });
+  saveTasks();
+  return { ok: true, tasks };
+});
 
 ipcMain.handle("tasks:save", (event, task) => {
   if (!task || !TASK_KINDS.includes(task.kind)) return { ok: false, error: "bad-kind" };
@@ -2305,7 +2576,7 @@ ipcMain.handle("tasks:save", (event, task) => {
       banned: String((task.brief && task.brief.banned) || "").slice(0, 800)
     },
     on: !!task.on,
-    maxPerRun: Math.max(1, Math.min(5, parseInt(task.maxPerRun, 10) || 3)),
+    maxPerRun: 9999,
     updatedAt: Date.now()
   };
   const i = tasks.findIndex(t => t.id === id);
@@ -2323,6 +2594,11 @@ ipcMain.handle("tasks:delete", (event, id) => {
 ipcMain.handle("tasks:run", async (event, id) => {
   const t = tasks.find(x => x.id === id);
   if (!t) return { ok: false, error: "not-found" };
+  const wsId = t.workspaceId || activeWorkspaceId;
+  const w = workspaces.find(x => x.id === wsId);
+  if (!w || w.access !== "full") {
+    return { ok: false, error: "read-only", workspaceId: wsId, workspaceName: (w && w.name) || "" };
+  }
   try { await runTaskOnce(t); return { ok: true }; }
   catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
 });
@@ -2603,6 +2879,129 @@ function geminiCall(model, key, prompt, timeoutMs, maxTokens) {
   });
 }
 
+/* نفس نداء جيميني بس بيقبل أجزاء (نص + صوت) — مستخدم في تحويل الكلام لنص. */
+function geminiParts(model, key, parts, timeoutMs, maxTokens) {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify({
+      contents: [{ parts: parts }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: maxTokens || 400 }
+    });
+    const req = https.request({
+      hostname: "generativelanguage.googleapis.com",
+      path: "/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(key),
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Length": Buffer.byteLength(body)
+      },
+      timeout: timeoutMs || 45000
+    }, res => {
+      let data = "";
+      res.on("data", c => { data += c; });
+      res.on("end", () => {
+        let j = null;
+        try { j = JSON.parse(data); } catch (e) {}
+        if (res.statusCode === 200 && j) {
+          const cand = (j.candidates && j.candidates[0]) || null;
+          const parts2 = (cand && cand.content && cand.content.parts) || [];
+          const text = parts2.map(x => x.text || "").join("").trim();
+          if (text) return resolve({ ok: true, model, text });
+          return reject(new Error("empty-answer"));
+        }
+        const msg = (j && j.error && j.error.message) || ("HTTP " + res.statusCode);
+        reject(new Error(msg));
+      });
+    });
+    req.on("timeout", () => { req.destroy(new Error("timeout")); });
+    req.on("error", e => reject(e));
+    req.write(body);
+    req.end();
+  });
+}
+
+/* لو المحدّدات فشلت، العقل يختار من خريطة الصفحة */
+async function aiPickRowIndex(targetName) {
+  try {
+    const rows = await runInPage(pageRowsMapFn);
+    if (!Array.isArray(rows) || !rows.length) return null;
+    const key = String(readCfg().geminiKey || "").trim();
+    if (!key) return null;
+    const prompt = "عندك قايمة محادثات واتساب. اختار رقم المحادثة اللي اسمها أو رقمها يطابق المطلوب. " +
+      "رجّع JSON بس من غير أي كلام: {\"i\": رقم}. لو مفيش مطابقة رجّع {\"i\": -1}.\n\n" +
+      "المطلوب: " + String(targetName || "") + "\n\nالقايمة:\n" + JSON.stringify(rows);
+    for (const model of AI_MODELS) {
+      try {
+        const r = await geminiCall(model, key, prompt, 20000, 80);
+        const raw = String(r && r.text || "");
+        const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
+        if (a === -1 || b <= a) continue;
+        const j = JSON.parse(raw.slice(a, b + 1));
+        const i = parseInt(j.i, 10);
+        if (Number.isInteger(i) && i >= 0 && i < rows.length) return i;
+        if (i === -1) return null;
+      } catch (e) {}
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function aiPickInputIndex() {
+  try {
+    const inputs = await runInPage(pageInputsMapFn);
+    if (!Array.isArray(inputs) || !inputs.length) return null;
+    const key = String(readCfg().geminiKey || "").trim();
+    if (!key) return null;
+    const prompt = "دي عناصر كتابة في صفحة واتساب ويب. اختار رقم العنصر اللي بيتكتب فيه الرد جوه المحادثة المفتوحة " +
+      "(غالبًا contenteditable جوه #main أو footer). متختارش خانة البحث. " +
+      "رجّع JSON بس: {\"i\": رقم}. لو مش متأكد رجّع {\"i\": -1}.\n\n" + JSON.stringify(inputs);
+    for (const model of AI_MODELS) {
+      try {
+        const r = await geminiCall(model, key, prompt, 20000, 80);
+        const raw = String(r && r.text || "");
+        const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
+        if (a === -1 || b <= a) continue;
+        const j = JSON.parse(raw.slice(a, b + 1));
+        const i = parseInt(j.i, 10);
+        if (Number.isInteger(i) && i >= 0 && i < inputs.length) return i;
+        if (i === -1) return null;
+      } catch (e) {}
+    }
+  } catch (e) {}
+  return null;
+}
+
+/* صوت → نص. بيستخدم نفس مفتاح المساعد، فمفيش تسجيل ولا تكلفة زيادة. */
+ipcMain.handle("voice:transcribe", async (event, payload) => {
+  if (!isTrusted(event)) return { ok: false, error: "untrusted" };
+  const key = String(readCfg().geminiKey || "").trim();
+  if (!key) return { ok: false, error: "no-key" };
+  const b64 = String((payload && payload.data) || "");
+  const mime = String((payload && payload.mime) || "audio/ogg");
+  if (!b64) return { ok: false, error: "empty" };
+
+  const prompt = "فرّغ الكلام اللي في التسجيل ده حرفيًا. اللغة عربي مصري. " +
+    "اكتب النص بس من غير أي شرح ولا تعليق ولا ترقيم زيادة. " +
+    "لو الكلام مش مسموع اكتب كلمة واحدة: فاضي";
+
+  let lastErr = "";
+  for (const model of AI_MODELS) {
+    try {
+      const r = await geminiParts(model, key, [
+        { inline_data: { mime_type: mime, data: b64 } },
+        { text: prompt }
+      ], 45000, 400);
+      let text = String(r.text || "").trim();
+      text = text.replace(/^[\s"'«»]+|[\s"'«»]+$/g, "").trim();
+      if (text === "فاضي") text = "";
+      if (text) return { ok: true, text, model };
+    } catch (e) {
+      lastErr = String((e && e.message) || e);
+      if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED|403/i.test(lastErr)) break;
+    }
+  }
+  return { ok: false, error: lastErr || "failed" };
+});
+
 ipcMain.handle("ai:key-get", () => {
   const k = String(readCfg().geminiKey || "");
   return { has: !!k, tail: k ? k.slice(-4) : "" };
@@ -2612,6 +3011,26 @@ ipcMain.handle("ai:key-set", (event, key) => {
   const c = readCfg();
   c.geminiKey = String(key || "").trim();
   return { ok: writeCfg(c) };
+});
+
+/* نداء خام: بنبعت البرومبت زي ما هو وبناخد النص زي ما هو. مستخدم في تحويل الكلام لإعدادات. */
+ipcMain.handle("ai:raw", async (event, payload) => {
+  if (!isTrusted(event)) return { ok: false, error: "untrusted" };
+  const key = String(readCfg().geminiKey || "").trim();
+  if (!key) return { ok: false, error: "no-key" };
+  const prompt = String((payload && payload.q) || "").slice(0, 6000);
+  if (!prompt) return { ok: false, error: "empty" };
+  let lastErr = "";
+  for (const model of AI_MODELS) {
+    try {
+      const r = await geminiCall(model, key, prompt, 45000, 1200);
+      if (r && r.ok && r.text) return { ok: true, text: r.text, model };
+    } catch (e) {
+      lastErr = String((e && e.message) || e);
+      if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED|403/i.test(lastErr)) break;
+    }
+  }
+  return { ok: false, error: lastErr || "unknown" };
 });
 
 ipcMain.handle("ai:ask", async (event, payload) => {
