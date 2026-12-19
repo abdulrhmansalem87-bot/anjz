@@ -25,3 +25,10 @@ modify, merge, publish, distribute, sublicense, or sell this software or any par
 in source or binary form, without prior written permission from the copyright holder.
 
 © 2026 Abdulrhman Salem — ANJZ. All rights reserved.
+
+## رقم التواصل المنشور
+
+رقم التواصل الظاهر في شاشة «عن أنجاز» داخل التطبيق (01120399350) وزر واتساب عليه،
+منشور **بطلب المالك صراحةً**، ومكتوب في `index.html` في ثابت واحد (`OWNER_PHONE`).
+المالك على علم أن هذا الريبو عام وأن الرقم ظاهر لكل من يفتح الملف.
+لا يوجد في الكود ولا في الريبو أي رقم ضريبي أو رقم بطاقة أو عنوان تفصيلي.
