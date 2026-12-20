@@ -1661,7 +1661,7 @@ ipcMain.handle("sys:info", () => {
 
 /* ---------- التحديث التلقائي ---------- */
 const BUILD = 81;
-const LOCAL_REV = 1;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
+const LOCAL_REV = 2;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
 
@@ -4005,7 +4005,8 @@ async function inboxSummary(maxChats) {
 }
 
 /* ---------- العقل: مفتاح الذكاء والمحرك ---------- */
-const AI_MODELS = ["gemini-4-carbon", "gemini-4-neon", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
+/* أسماء حقيقية متحققة من صفحة موديلات جوجل — ومفيش lite في أي مسار */
+const AI_MODELS = ["gemini-3.8-flash", "gemini-4-carbon", "gemini-4-neon"];
 
 function cfgPath() {
   return path.join(app.getPath("userData"), "anjz-config.json");
@@ -4108,8 +4109,9 @@ async function pickModels(key) {
   if (Date.now() - modelCache.at < 600000 && modelCache.list.length) return modelCache.list;
   try {
     const all = await listModels(key);
-    const good = all.filter(n => /flash|pro/i.test(n)).sort((a, b) => modelScore(b) - modelScore(a));
-    const list = good.length ? good : all.slice().sort((a, b) => modelScore(b) - modelScore(a));
+    const good = all.filter(n => /flash|pro/i.test(n) && !/lite/i.test(n)).sort((a, b) => modelScore(b) - modelScore(a));
+    const noLite = all.filter(n => !/lite/i.test(n));
+    const list = good.length ? good : noLite.slice().sort((a, b) => modelScore(b) - modelScore(a));
     if (list.length) { modelCache = { at: Date.now(), list }; try { const c = readCfg(); c.modelsCache = modelCache; writeCfg(c); } catch (e) {} }
     return list.length ? list : AI_MODELS;
   } catch (e) {
@@ -4208,6 +4210,196 @@ async function aiPickInputIndex() {
 }
 
 /* صوت → نص. بيستخدم نفس مفتاح المساعد، فمفيش تسجيل ولا تكلفة زيادة. */
+/* ---------- قاموس تصحيح التعرّف الصوتي (مدمج في main.js — التحديث بينزّل ٣ ملفات بس) ---------- */
+const GLOSSARY_EG = [ { "w": "فيرنا", "k": "car", "also": [ "فيرنا" ], "said": [ "فيرنوب", "فيرنة", "فيرنو", "فيرنا٢" ] }, { "w": "لانوس", "k": "car", "also": [ "لانوس", "لانوص" ], "said": [ "لانوس" ] }, { "w": "إيجل", "k": "car", "also": [ "إيجيل", "ايجيل", "إيجل" ], "said": [ "ايجيل", "إيجل" ] }, { "w": "لوجان", "k": "car", "also": [ "لوجان" ], "said": [ "لوجن", "لوجان" ] }, { "w": "تيجو", "k": "car", "also": [ "تيجو", "تيغو" ], "said": [ "تيجو" ] }, { "w": "سبورتاج", "k": "car", "also": [ "سبورتاج" ], "said": [ "سبورتج", "سبورتاش" ] }, { "w": "إلنترا", "k": "car", "also": [ "إلنترا", "النترا", "إلنترا" ], "said": [ "النترا" ] }, { "w": "سيراتو", "k": "car", "also": [ "سيراتو" ], "said": [ "سيرتو", "سيراتو" ] }, { "w": "بي واي دي", "k": "car", "also": [ "بي واي دي", "بي واي", "byd" ], "said": [ "بي واي دي", "بي واي د" ] }, { "w": "رينو", "k": "car", "also": [ "رينو" ], "said": [ "رينه", "رينو" ] }, { "w": "شيفروليه", "k": "car", "also": [ "شيفروليه" ], "said": [ "شفروليه", "شيفرلية" ] }, { "w": "هيونداي", "k": "car", "also": [ "هيونداي", "هيونداى" ], "said": [ "هونداي", "هيونداي" ] }, { "w": "كيا", "k": "car", "also": [ "كيا" ], "said": [ "كيا" ] }, { "w": "نيسان", "k": "car", "also": [ "نيسان" ], "said": [ "نيسن", "نيسان" ] }, { "w": "ليد", "k": "op", "also": [ "ليد", "ليدز", "lead" ], "said": [ "ليت", "ليد" ] }, { "w": "معاينة", "k": "op", "also": [ "معاينة", "معاينه" ], "said": [ "معاينة", "معينه" ] }, { "w": "عقد", "k": "op", "also": [ "عقد", "العقد" ], "said": [ "عقد" ] }, { "w": "إيجار يومي", "k": "op", "also": [ "إيجار يومي", "ايجار يومي", "إيجار يومى" ], "said": [ "ايجار يومي" ] }, { "w": "عداد مفتوح", "k": "op", "also": [ "عداد مفتوح" ], "said": [ "عداد مفتوح", "عداد مفتوح" ] }, { "w": "مقدم", "k": "op", "also": [ "مقدم", "المقدم" ], "said": [ "مقدم" ] }, { "w": "تأمين", "k": "op", "also": [ "تأمين", "تامين" ], "said": [ "تامين" ] }, { "w": "كاش", "k": "op", "also": [ "كاش", "cash" ], "said": [ "كاش" ] }, { "w": "تقسيط", "k": "op", "also": [ "تقسيط" ], "said": [ "تقسيط", "تقسيط" ] }, { "w": "عرض سعر", "k": "op", "also": [ "عرض سعر", "عرض السعر" ], "said": [ "عرض سعر" ] }, { "w": "متابعة", "k": "op", "also": [ "متابعة", "متابعه" ], "said": [ "متابعة", "متابعه" ] } ];
+
+const GLOSSARY = (function () {
+"use strict";
+/* ANJZ — طبقة تصحيح بعد التعرّف الصوتي.
+   بتشتغل على أي نص جاي من الصوت، قبل تنفيذ الأمر.
+   قاعدة: ممنوع تخترع. لو مفيش كلمة قريبة، الكلمة تفضل زي ما هي. */
+
+const WORD = /[\u0621-\u064Aa-zA-Z0-9]+/g;
+const DIAC = /[\u064B-\u0652\u0670\u0640]/g;
+
+function norm(s) {
+  return String(s || "")
+    .replace(DIAC, "")
+    .replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627")
+    .replace(/\u0649/g, "\u064A")
+    .replace(/\u0629/g, "\u0647")
+    .replace(/\u0624/g, "\u0648")
+    .replace(/\u0626/g, "\u064A")
+    .trim()
+    .toLowerCase();
+}
+
+const GROUPS = {
+  "\u0627": "A", "\u0621": "A", "\u0628": "B",
+  "\u062A": "T", "\u0637": "T", "\u062B": "S", "\u0633": "S", "\u0635": "S",
+  "\u062C": "J", "\u062D": "H", "\u0647": "H", "\u062E": "H",
+  "\u062F": "D", "\u0636": "D", "\u0630": "Z", "\u0638": "Z",
+  "\u0631": "R", "\u0632": "Z", "\u0634": "C", "\u0639": "E", "\u063A": "G",
+  "\u0641": "F", "\u0642": "K", "\u0643": "K", "\u0644": "L",
+  "\u0645": "M", "\u0646": "N", "\u0648": "W", "\u064A": "Y"
+};
+
+function phonKey(w) {
+  const n = norm(w).replace(/\s+/g, "");
+  let out = "";
+  for (let i = 0; i < n.length; i++) {
+    const ch = n[i];
+    if (/[a-z0-9]/.test(ch)) { out += ch.toUpperCase(); continue; }
+    const g = GROUPS[ch];
+    if (!g) continue;
+    if (g === "A" || g === "W" || g === "Y") { if (!out) out += g; continue; }
+    if (out.charAt(out.length - 1) === g) continue;
+    out += g;
+  }
+  return out;
+}
+
+function dist(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  if (Math.abs(m - n) > 3) return 9;
+  const d = [];
+  for (let i = 0; i <= m; i++) { d[i] = [i]; }
+  for (let j = 0; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const c = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+      let v = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+      if (i > 1 && j > 1 && a.charAt(i - 1) === b.charAt(j - 2) && a.charAt(i - 2) === b.charAt(j - 1)) {
+        v = Math.min(v, d[i - 2][j - 2] + 1);
+      }
+      d[i][j] = v;
+    }
+  }
+  return d[m][n];
+}
+
+function maxDist(len) {
+  if (len <= 5) return 1;
+  return 2;
+}
+
+function buildIndex(gloss) {
+  const keep = new Set();
+  const said = new Map();
+  const singles = [];
+  const phrases = [];
+  const terms = (gloss && gloss.terms ? gloss.terms : []).concat(gloss && gloss.userTerms ? gloss.userTerms : []);
+  for (const t of terms) {
+    const w = String((t && t.w) || "").trim();
+    if (!w) continue;
+    keep.add(norm(w));
+    const also = Array.isArray(t.also) ? t.also : [];
+    for (const a of also) { const k = norm(a); if (k) keep.add(k); }
+    const saidList = Array.isArray(t.said) ? t.said : [];
+    for (const s of saidList) { const k = norm(s); if (k) said.set(k, w); }
+    const nw = norm(w);
+    if (nw.indexOf(" ") !== -1) phrases.push({ n: nw, w: w });
+    else singles.push({ w: w, n: nw, key: phonKey(nw), len: nw.length });
+  }
+  for (const k of keep) said.delete(k);
+  return { keep: keep, said: said, singles: singles, phrases: phrases };
+}
+
+function correct(text, gloss) {
+  const src = String(text || "");
+  const idx = buildIndex(gloss);
+  const changes = [];
+  const tokens = [];
+  let m;
+  WORD.lastIndex = 0;
+  while ((m = WORD.exec(src)) !== null) {
+    tokens.push({ s: m.index, e: m.index + m[0].length, t: m[0] });
+  }
+  if (!tokens.length) return { text: src, changes: [] };
+
+  const out = new Array(tokens.length).fill(null);
+  const used = new Array(tokens.length).fill(false);
+
+  for (let size = 3; size >= 2; size--) {
+    for (let i = 0; i + size <= tokens.length; i++) {
+      let busy = false;
+      for (let k = i; k < i + size; k++) if (used[k]) busy = true;
+      if (busy) continue;
+      const parts = tokens.slice(i, i + size).map(function (x) { return x.t; });
+      const joined = norm(parts.join(" "));
+      let hit = null;
+      for (const p of idx.phrases) if (p.n === joined) { hit = p; break; }
+      if (!hit) continue;
+      if (idx.keep.has(joined)) continue;
+      if (parts.join(" ") === hit.w) { continue; }
+      out[i] = hit.w; used[i] = true;
+      for (let k = i + 1; k < i + size; k++) { out[k] = ""; used[k] = true; }
+      changes.push({ from: parts.join(" "), to: hit.w, how: "phrase" });
+    }
+  }
+
+  for (let i = 0; i < tokens.length; i++) {
+    if (used[i]) continue;
+    const raw = tokens[i].t;
+    const n = norm(raw);
+    if (/[a-zA-Z0-9]/.test(raw)) continue;
+    if (idx.keep.has(n)) continue;
+    if (idx.said.has(n)) {
+      const w = idx.said.get(n);
+      out[i] = w;
+      changes.push({ from: raw, to: w, how: "said" });
+      continue;
+    }
+    if (n.length < 4) continue;
+    const first = n.charAt(0);
+    let best = null, second = 99;
+    for (const c of idx.singles) {
+      if (c.n.charAt(0) !== first) continue;
+      if (Math.abs(c.len - n.length) > 2) continue;
+      const d = dist(n, c.n);
+      if (d < 0.5) { best = null; second = 0; break; }
+      if (!best || d < best.d) { if (best) second = best.d; best = { c: c, d: d }; }
+      else if (d < second) second = d;
+    }
+    if (!best) continue;
+    if (best.d > maxDist(n.length)) continue;
+    if (second - best.d < 1) continue;
+    const sameKey = phonKey(n) === best.c.key;
+    const pref4 = n.slice(0, 4) === best.c.n.slice(0, 4);
+    const okClose = sameKey || (n.length >= 6 && pref4 && best.d <= 2);
+    if (!okClose) continue;
+    out[i] = best.c.w;
+    changes.push({ from: raw, to: best.c.w, how: "fuzzy" });
+  }
+
+  let res = "", cursor = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    res += src.slice(cursor, tokens[i].s);
+    if (used[i] && out[i] === "") { cursor = tokens[i].e; continue; }
+    res += (out[i] !== null && out[i] !== undefined) ? out[i] : src.slice(tokens[i].s, tokens[i].e);
+    cursor = tokens[i].e;
+  }
+  res += src.slice(cursor);
+  res = res.replace(/[ \t]{2,}/g, " ").trim();
+  return { text: res, changes: changes };
+}
+  return { correct: correct, norm: norm, dist: dist, phonKey: phonKey };
+})();
+
+let glossaryCache = { at: 0, data: null };
+function loadGlossary() {
+  if (glossaryCache.data && Date.now() - glossaryCache.at < 60000) return glossaryCache.data;
+  const out = { terms: GLOSSARY_EG, userTerms: [] };
+  try {
+    const u = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "glossary-user.json"), "utf8"));
+    if (u && Array.isArray(u.terms)) out.userTerms = u.terms;
+  } catch (e) {}
+  glossaryCache = { at: Date.now(), data: out };
+  return out;
+}
+
 ipcMain.handle("voice:transcribe", async (event, payload) => {
   if (!isTrusted(event)) return { ok: false, error: "untrusted" };
   const key = String(readCfg().geminiKey || "").trim();
@@ -4216,25 +4408,34 @@ ipcMain.handle("voice:transcribe", async (event, payload) => {
   const mime = String((payload && payload.mime) || "audio/ogg");
   if (!b64) return { ok: false, error: "empty" };
 
-  const prompt = "فرّغ الكلام اللي في التسجيل ده حرفيًا. اللغة عربي مصري. " +
-    "اكتب النص بس من غير أي شرح ولا تعليق ولا ترقيم زيادة. " +
-    "لو الكلام مش مسموع اكتب كلمة واحدة: فاضي";
+  const prompt = "فرّغ التسجيل ده حرفيًا بالعامية المصرية. اكتب كل كلمة زي ما سمعتها. " +
+    "ممنوع تلخيص أو تصحيح أو ترجمة أو إضافة أي كلمة مش مسموعة. " +
+    "لو حاجة مش مسموعة اكتب [غير مسموع] مكانها. " +
+    "لو التسجيل كله مش مسموع اكتب كلمة واحدة: فاضي. ارجع النص بس.";
 
-  const discovered = await pickModels(key);
-  /* الصوت مش محتاج أقوى موديل — الأسرع أولى */
-  const fast = discovered.filter(n => /lite/i.test(n));
-  const models = (fast.length ? fast.concat(discovered.filter(n => !/lite/i.test(n))) : discovered).slice(0, 2);
+  /* الصوت: موديل التفريغ المتخصص الأول (gemini-transcribe-1)، وبعده أقوى flash/pro — وممنوع lite */
+  let discovered = [];
+  try { discovered = await listModels(key); } catch (e) { discovered = []; }
+  const usable = discovered.filter(n => !/lite|tts|image|embedding|imagen|aqa|robotics|computer-use|nano-banana|live|native-audio/i.test(n));
+  const transcribe = usable.filter(n => /transcribe/i.test(n));
+  const strong = usable.filter(n => /flash|pro/i.test(n) && !/transcribe/i.test(n));
+  const models = (transcribe.length ? transcribe.concat(strong) : strong).slice(0, 3);
+  if (!models.length) { models.push("gemini-transcribe-1", "gemini-3.8-flash"); }
   const errs = [];
   for (const model of models) {
     try {
       const r = await geminiParts(model, key, [
         { inline_data: { mime_type: mime, data: b64 } },
         { text: prompt }
-      ], 20000, 500);
+      ], 45000, 1500);
       let text = String(r.text || "").trim();
       text = text.replace(/^[\s"'«»]+|[\s"'«»]+$/g, "").trim();
       if (text === "فاضي") text = "";
-      if (text) return { ok: true, text, model };
+      if (text) {
+        let fixed = { text: text, changes: [] };
+        try { fixed = GLOSSARY.correct(text, loadGlossary()); } catch (e) {}
+        return { ok: true, text: fixed.text, raw: text, changes: fixed.changes, model: model };
+      }
       errs.push(model + ": رجع فاضي");
     } catch (e) {
       const msg = String((e && e.message) || e);
@@ -4308,10 +4509,8 @@ ipcMain.handle("ai:ask", async (event, payload) => {
     : sys + "\n\nطلب المستخدم: " + q;
 
   let lastErr = "";
-  const routerModels = (function(list){
-    const lite = list.filter(n => /lite/i.test(n));
-    return lite.length ? lite.concat(list) : list;
-  })(await pickModels(key));
+  /* ممنوع lite في النص كمان — pickModels بقت ترجّع بدون lite أصلاً */
+  const routerModels = (await pickModels(key)).filter(n => !/lite/i.test(n));
   for (const m of routerModels.slice(0, 2)) {
     try {
       let r = null;

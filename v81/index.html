@@ -1746,7 +1746,17 @@ async function startVoiceFor(targetId, btnEl){
     target.value = prev ? (prev + " " + txt) : txt;
     try{ target.dispatchEvent(new Event("input",{bubbles:true})); }catch(e){}
     target.focus();
-    micSay("اتكتب ✓",{ms:2500});
+    var ch=(r && Array.isArray(r.changes)) ? r.changes : [];
+    if(ch.length){
+      micSay("صحّحت: "+ch.map(function(c){ return c.from+" ← "+c.to; }).join(" · "), {sticky:true, action:"تراجع",
+        onAction:function(){
+          target.value = prev ? (prev+" "+String((r&&r.raw)||"")) : String((r&&r.raw)||"");
+          try{ target.dispatchEvent(new Event("input",{bubbles:true})); }catch(e){}
+          micSay("رجع زي ما كان",{ms:2000});
+        }});
+    } else {
+      micSay("اتكتب ✓",{ms:2500});
+    }
   };
 
   try{ rec.start(); }
