@@ -844,12 +844,28 @@ body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.65}
 #cmdInput{padding-inline-start:70px!important}
 #browseToggle{background:transparent;border:1px solid var(--ln);color:var(--t2);border-radius:7px;height:26px;padding:0 10px;font-family:inherit;font-size:11.5px;cursor:pointer;margin-inline-start:8px}
 #browseToggle.on{color:#62d5c2;border-color:rgba(98,213,194,.5)}
+
+@media (max-width:620px){
+  .hm-row{display:grid!important;grid-template-columns:1fr auto;grid-template-areas:"who btn" "need need";height:auto!important;padding:9px 0!important;row-gap:3px;column-gap:10px}
+  .hm-who{grid-area:who;width:auto!important;flex:none!important;min-width:0!important}
+  .hm-btn{grid-area:btn;align-self:center}
+  .hm-need{grid-area:need;font-size:12.5px!important;white-space:normal!important}
+  .hero-num{font-size:88px!important}
+  .ld-bar{flex-wrap:wrap}
+}
+}
+
+#updLine{margin:6px auto 0;max-width:940px;width:calc(100% - 80px);font-size:11.5px;padding:6px 12px;border-radius:7px;display:flex;align-items:center;gap:8px}
+#updLine.warn{background:rgba(224,168,62,.12);border:1px solid rgba(224,168,62,.45);color:#f0be5e}
+#updLine.bad{background:rgba(240,115,106,.12);border:1px solid rgba(240,115,106,.45);color:#f3a29b}
+#updLine button{margin-inline-start:auto;height:22px;padding:0 10px;border-radius:6px;border:1px solid currentColor;background:transparent;color:inherit;font-family:inherit;font-size:11px;cursor:pointer}
+#verChip{font-size:10.5px;color:#7f8c95;border:1px solid var(--ln);border-radius:6px;padding:1px 6px;margin-inline-start:8px}
 </style>
 </head>
 <body>
 <div id="splash"><div class="sp-logo">أنجز</div><div class="sp-sub">مساحة عمل واحدة</div></div>
 <header>
-  <div class="logo">أنجز</div><button id="browseToggle" class="no-drag" type="button" title="افتح/اقفل شريط التصفح">تصفح</button><span id="headerCtaSlot"><button id="homeCta" class="cta pri" type="button">افحص</button></span><span id="hmScan"></span><span class="brand-sub">من تطوير السالم · في السوق من ٢٠١٨</span>
+  <div class="logo">أنجز</div><button id="browseToggle" class="no-drag" type="button" title="افتح/اقفل شريط التصفح">تصفح</button><span id="verChip" class="no-drag" title="نسخة البرنامج">…</span><span id="headerCtaSlot"><button id="homeCta" class="cta pri" type="button">افحص</button></span><span id="hmScan"></span><span class="brand-sub">من تطوير السالم · في السوق من ٢٠١٨</span>
   <div id="wsBox" class="no-drag">
     <button id="wsBtn" type="button" title="مساحة العمل" data-i18n-title="ws.title"><span id="wsLabel">الرئيسية</span><span class="caret" aria-hidden="true"></span></button>
     <div id="wsMenu" hidden></div>
@@ -858,6 +874,7 @@ body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.65}
     <button id="moreBtn" type="button" aria-haspopup="true" aria-expanded="false" title="القائمة" data-i18n-title="more"><span class="mdots"><i></i><i></i><i></i></span></button>
     <div id="moreMenu" hidden>
       <div class="m-sec">
+        <button id="updBtn" type="button"><span>تحقق من تحديث</span><span class="m-val" id="updVal">—</span></button>
         <button id="wsAdd" type="button"><span data-i18n="m.newws">مساحة عمل جديدة</span><span class="m-val">＋</span></button>
         <form id="wsForm" hidden>
           <input id="wsName" type="text" maxlength="40" placeholder="اسم المساحة..." data-i18n-ph="m.wsph">
@@ -1415,6 +1432,7 @@ body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.65}
     </div>
 
     <div class="hm-err" id="hmErr" hidden><span id="hmErrText"></span><button id="hmRetry" type="button">جرّب تاني</button></div>
+    <div id="updLine" hidden></div>
     <div class="hm-prog" id="hmProg" hidden><span class="hm-prog-t" id="hmProgText"></span><span class="hm-prog-b"><i id="hmProgFill"></i></span><button id="hmProgStop" type="button">وقف</button></div>
 
     <section class="home" id="homeScreen">
@@ -4253,6 +4271,43 @@ try{ window.anjzBrowser.onUpdateReady(meta=>{
   try{ cmdRender("نزّلت التحديث"+v+" واتأكدت منه. هيتطبق لوحده لما تقفل أنجز وتفتحه. شغلك كله محفوظ."); }catch(e){}
 }); }catch{}
 
+
+/* ================= النسخة والتحديث — ظاهر مش مخفي ================= */
+function updPaint(o){
+  var chip=document.getElementById("verChip");
+  var line=document.getElementById("updLine");
+  var val=document.getElementById("updVal");
+  if(chip && o && o.build) chip.textContent="نسخة "+arNum(o.build);
+  if(val && o && o.remote) val.textContent=arNum(o.remote);
+  if(!line) return;
+  var txt="", cls="warn", show=false;
+  if(o && o.err){ txt="فشل التحديث: "+String(o.err); cls="bad"; show=true; }
+  else if(o && o.applied){ txt="نزّلت نسخة "+arNum(o.applied)+" — اقفل أنجز وافتحه عشان تتطبق."; show=true; }
+  else if(o && o.remote && o.build && Number(o.remote)>Number(o.build)){ txt="فيه نسخة "+arNum(o.remote)+" على السيرفر — انت على "+arNum(o.build)+". دوس «نزّل»."; show=true; }
+  else if(o && o.applyErr){ txt="مش قادر أطبّق التحديث: "+String(o.applyErr); cls="bad"; show=true; }
+  if(!show){ line.hidden=true; return; }
+  line.className=cls; line.hidden=false;
+  line.innerHTML="";
+  var s=document.createElement("span"); s.textContent=txt; line.appendChild(s);
+  var b=document.createElement("button"); b.type="button"; b.textContent="نزّل وطبّق";
+  b.addEventListener("click",function(){ updRun(true); });
+  line.appendChild(b);
+}
+async function updRun(apply){
+  var line=document.getElementById("updLine");
+  if(line){ line.hidden=false; line.className="warn"; line.textContent=apply?"بينزّل…":"بيفحص…"; }
+  var o=null;
+  try{ o = apply ? await window.anjzBrowser.srcUpdate() : await window.anjzBrowser.srcCheck(); }catch(e){ o={err:String((e&&e.message)||e)}; }
+  try{ updPaint(o); }catch(e){}
+  try{ cmdRender("التحديث: نسختك "+arNum(o&&o.build)+" · السيرفر "+(o&&o.remote?arNum(o.remote):"؟")+" · "+(o&&o.err?("خطأ: "+o.err):(o&&o.applied?"اتنزّل "+arNum(o.applied):"مفيش أحدث"))); }catch(e){}
+}
+setTimeout(function(){
+  try{
+    var ub=document.getElementById("updBtn");
+    if(ub) ub.addEventListener("click",function(){ updRun(false); });
+    if(window.anjzBrowser && window.anjzBrowser.srcCheck) setTimeout(function(){ updRun(false); }, 13000);
+  }catch(e){}
+}, 1500);
 
 /* ================= تحكم الموبايل ================= */
 const tgBox=document.getElementById("tgBox");
