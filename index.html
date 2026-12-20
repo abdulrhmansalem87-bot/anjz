@@ -860,6 +860,11 @@ body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.65}
 #updLine.bad{background:rgba(240,115,106,.12);border:1px solid rgba(240,115,106,.45);color:#f3a29b}
 #updLine button{margin-inline-start:auto;height:22px;padding:0 10px;border-radius:6px;border:1px solid currentColor;background:transparent;color:inherit;font-family:inherit;font-size:11px;cursor:pointer}
 #verChip{font-size:10.5px;color:#7f8c95;border:1px solid var(--ln);border-radius:6px;padding:1px 6px;margin-inline-start:8px}
+
+.hero-sug{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:10px auto 2px;max-width:900px}
+.hero-sug button{background:#141b21;border:1px solid #26313a;color:#d5dde3;border-radius:10px;padding:10px 14px;font-family:inherit;font-size:12.5px;cursor:pointer;text-align:start;line-height:1.5;transition:border-color .12s,background .12s}
+.hero-sug button:hover{border-color:#62d5c2;background:#182129}
+.hero-sug button b{color:#62d5c2;font-weight:700}
 </style>
 </head>
 <body>
@@ -1463,7 +1468,7 @@ body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.65}
 
     <section class="leads" id="leadsScreen" hidden>
       <div class="ld-head"><span class="dot" id="ldDot" title="حالة القارئ"></span><h1>الليدز</h1><span id="ldTotal"></span></div>
-      <div class="hero"><button class="hero-num zero" id="heroNum" type="button">٠</button><div class="hero-lbl">مستنيين رد · اضغط</div><div class="hero-sub" id="heroSub"></div></div>
+      <div class="hero"><button class="hero-num zero" id="heroNum" type="button">٠</button><div class="hero-lbl">مستنيين رد · اضغط</div><div class="hero-sub" id="heroSub"></div><div class="hero-sug" id="heroSug"></div></div>
       <div class="ld-bar">
         <div class="ld-filters" id="ldFilters">
           <button class="ld-chip on" type="button" data-f="all">الكل <i id="ldC_all"></i></button>
@@ -6751,20 +6756,50 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!d.getAttribute("data-wired")){ d.setAttribute("data-wired","1");
       d.addEventListener("click",function(){ var r=el("ldRead"); if(r){ r.scrollIntoView({block:"center"}); r.style.outline="2px solid #62d5c2"; setTimeout(function(){ r.style.outline=""; },1600); } }); }
   }
-  function paintSug(){
-    var box=el("ldSug"); if(!box) return;
-    var items=(LD.items||[]).slice();
+  function sugItems(){
+    var c=calc();
+    var items=(LD.items||[]).slice().sort(byRecent);
     var wait=items.filter(function(x){ return leadStatus(x)==="محتاج رد"; });
     var first=wait[0]||null;
     var out=[];
-    if(first&&first.name) out.push({t:"رد على "+first.name, f:"wait", q:String(first.name)});
-    out.push({t:"مين مستني رد", f:"wait", q:""});
-    var today=items.filter(function(x){ try{ var ts=x.lastAt||x.at||x.ts; if(!ts) return false; var dd=new Date(ts); var n=new Date(); return dd.toDateString()===n.toDateString(); }catch(e){ return false; } });
-    out.push({t:"أرقام النهاردة"+(today.length?" ("+arNum(today.length)+")":""), f:"all", q:""});
-    box.innerHTML="";
-    out.slice(0,3).forEach(function(o){ var b=document.createElement("button"); b.type="button"; b.textContent=o.t;
-      b.addEventListener("click",function(){ LD.filter=o.f; LD.q=o.q; var s=el("ldSearch"); if(s) s.value=o.q; box.hidden=true; paintLeads(); });
-      box.appendChild(b); });
+    if(first&&first.name){
+      out.push({label:"رد على "+first.name, extra:"مستني من "+ageText(first.firstSeen), f:"wait", q:String(first.name)});
+    }else{
+      out.push({label:"رد على أول واحد مستني", extra:"مفيش حد مستني دلوقتي", f:"wait", q:""});
+    }
+    out.push({label:"افحص واتساب", extra:(LD.lastScan&&LD.lastScan.at)?("آخر فحص "+fmtHM(LD.lastScan.at)):"لسه مفيش فحص", act:"scan"});
+    out.push({label:"مين مستني رد", extra:arNum(c.wait)+" ليدز", f:"wait", q:""});
+    out.push({label:"أرقام النهاردة", extra:arNum(c.today)+" سألوا · "+arNum(c.booked)+" مواعيد", f:"all", q:""});
+    out.push({label:"وريني مواعيد بكرة", extra:arNum(c.booked)+" مؤكدين", f:"booked", q:""});
+    return out;
+  }
+  function sugRun(o){
+    if(!o) return;
+    if(o.act==="scan"){ try{ var b=document.getElementById("hmAll"); if(b) b.click(); }catch(e){} try{ if(window.anjzBrowser&&window.anjzBrowser.leadsScan) window.anjzBrowser.leadsScan(); }catch(e){} try{ cmdRender("بفحص واتساب…"); }catch(e){} return; }
+    LD.filter=o.f||"all"; LD.q=o.q||"";
+    var s=el("ldSearch"); if(s) s.value=LD.q;
+    document.querySelectorAll(".ld-chip").forEach(function(c){ c.classList.toggle("on", c.getAttribute("data-f")===LD.filter); });
+    paintLeads();
+  }
+  function paintSug(){
+    var box=el("ldSug"); var big=el("heroSug");
+    var list=sugItems();
+    if(box){
+      box.innerHTML="";
+      list.slice(0,3).forEach(function(o){ var b=document.createElement("button"); b.type="button"; b.textContent=o.label+" — "+o.extra;
+        b.addEventListener("click",function(){ box.hidden=true; sugRun(o); }); box.appendChild(b); });
+    }
+    if(big){
+      big.innerHTML="";
+      list.slice(0,3).forEach(function(o){
+        var b=document.createElement("button"); b.type="button";
+        var s1=document.createElement("div"); s1.textContent=o.label;
+        var s2=document.createElement("div"); s2.style.cssText="font-size:11px;color:#8b98a0;margin-top:2px"; s2.textContent=o.extra;
+        b.appendChild(s1); b.appendChild(s2);
+        b.addEventListener("click",function(){ sugRun(o); });
+        big.appendChild(b);
+      });
+    }
   }
   function paintReadState(){
     var box=el("ldRead");
