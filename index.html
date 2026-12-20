@@ -1664,7 +1664,8 @@ function syncNav(){
   const bar=document.getElementById("tabs");
   if(!nav||!bar) return;
   const n=bar.querySelectorAll(".tab").length;
-  const hide=(n===0);
+  /* شريط العنوان يفضل ظاهر دايمًا — هو المكان اللي بيفتح منه المواقع */
+  const hide=false;
   if(nav.hidden!==hide){ nav.hidden=hide; setTimeout(reportLayout,30); }
 }
 document.addEventListener("DOMContentLoaded",function(){
