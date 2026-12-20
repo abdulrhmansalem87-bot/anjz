@@ -800,12 +800,56 @@ body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.65}
   .ld-bar{gap:10px!important}
   .ld-search{width:100%!important;margin-inline-start:0!important}
 }
+
+/* ===== 98: الرقم البطل + نقطة القارئ + الاقتراحات ===== */
+.hero{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0 0 4px;margin-top:-6px}
+.hero-num{background:none;border:0;color:#62d5c2;font-size:96px;line-height:1;font-weight:800;cursor:pointer;font-family:inherit;letter-spacing:-2px;padding:0 6px;transition:transform .12s ease}
+.hero-num:active{transform:scale(.96)}
+.hero-num.zero{color:#5d6a73}
+.hero-num.word{font-size:40px;letter-spacing:0;color:#8b98a0}
+.hero-lbl{font-size:12.5px;color:#93a1a9;margin-top:0}
+.hero-sub{font-size:11.5px;color:#7c8992;margin-top:5px;text-align:center;max-width:520px;line-height:1.5}
+.ld-head{display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:#5d6a73;display:inline-block;cursor:pointer;flex:0 0 auto;transition:background .2s}
+.dot.on{background:#3ecf8e}.dot.off{background:#e05a5a}
+.ld-sug{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 0}
+.ld-sug button{background:#151b21;border:1px solid #253039;color:#c9d3d9;border-radius:999px;padding:7px 12px;font-size:12.5px;font-family:inherit;cursor:pointer}
+.ld-sug button:hover{border-color:#62d5c2;color:#fff}
+
+/* ===== 100: هوية — برتقالي للاستعجال، رقم ١٢٠، صف ٣ عناصر ===== */
+:root{--wait:#e0a83e}
+.hero{padding:0 0 2px;margin-top:-4px}
+.hero-num{font-size:120px!important;line-height:.98;letter-spacing:-4px;font-weight:800}
+.hero-num.zero,.hero-num.word{font-size:44px!important;letter-spacing:0;color:#8b98a0}
+.hero-lbl{font-size:13px;color:#b9c4cb}
+.hero-sub{font-size:11.5px;color:#7c8992;margin-top:4px;max-width:560px;line-height:1.45}
+.ld-chip[data-f="wait"]{color:#e0a83e;border-color:rgba(224,168,62,.45)}
+.ld-chip[data-f="wait"].on{background:rgba(224,168,62,.14);border-color:#e0a83e;color:#f0be5e}
+.ld-chip[data-f="wait"] i{color:#e0a83e}
+.hm-row{height:58px!important;gap:12px!important}
+.hm-row .hm-av{display:none!important}
+.hm-who{width:auto!important;flex:0 0 232px!important}
+.hm-who b{font-size:15px!important}
+.hm-sub{font-size:11px!important;color:#7f8c95!important;display:flex;align-items:center;gap:6px;margin-top:2px}
+.hm-sub .st{color:#9aa7b0;cursor:pointer;border-bottom:1px dotted rgba(255,255,255,.18)}
+.hm-sub .st.w{color:#e0a83e;border-bottom-color:rgba(224,168,62,.5)}
+.hm-need{font-size:13.5px!important;color:#c4ced6!important}
+.hm-btn.go{background:#e0a83e!important;border-color:#e0a83e!important;color:#141a1f!important;font-weight:700!important}
+.hm-err{height:32px;padding:0 12px!important;margin:8px auto 0!important;font-size:11.5px!important;border-radius:7px!important;overflow:hidden}
+.hm-err button{height:22px!important;font-size:11px!important;padding:0 9px!important}
+.ld-sug button{color:#c9d3d9}
+
+#cmdBar{position:relative}
+#cmdGo{position:absolute!important;inset-inline-start:6px;top:50%;transform:translateY(-50%);height:30px!important;padding:0 14px!important;border-radius:8px!important;z-index:3}
+#cmdInput{padding-inline-start:70px!important}
+#browseToggle{background:transparent;border:1px solid var(--ln);color:var(--t2);border-radius:7px;height:26px;padding:0 10px;font-family:inherit;font-size:11.5px;cursor:pointer;margin-inline-start:8px}
+#browseToggle.on{color:#62d5c2;border-color:rgba(98,213,194,.5)}
 </style>
 </head>
 <body>
 <div id="splash"><div class="sp-logo">أنجز</div><div class="sp-sub">مساحة عمل واحدة</div></div>
 <header>
-  <div class="logo">أنجز</div><span id="headerCtaSlot"><button id="homeCta" class="cta pri" type="button">افحص</button></span><span id="hmScan"></span><span class="brand-sub">من تطوير السالم · في السوق من ٢٠١٨</span>
+  <div class="logo">أنجز</div><button id="browseToggle" class="no-drag" type="button" title="افتح/اقفل شريط التصفح">تصفح</button><span id="headerCtaSlot"><button id="homeCta" class="cta pri" type="button">افحص</button></span><span id="hmScan"></span><span class="brand-sub">من تطوير السالم · في السوق من ٢٠١٨</span>
   <div id="wsBox" class="no-drag">
     <button id="wsBtn" type="button" title="مساحة العمل" data-i18n-title="ws.title"><span id="wsLabel">الرئيسية</span><span class="caret" aria-hidden="true"></span></button>
     <div id="wsMenu" hidden></div>
@@ -884,6 +928,7 @@ body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.65}
     <div class="cmd-actions">
       <button id="cmdAttach" type="button" title="ملف" onclick="document.getElementById('cmdFile').click()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"></path></svg><span>ملف</span></button>
       <button id="cmdMic" type="button" title="اضغط مطوّل واتكلم"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v3"></path></svg><span>اتكلم</span></button>
+      <button id="cmdShot" type="button" title="صوّر الشاشة" onclick="cmdShot()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></button>
       <button id="cmdUndo" type="button" hidden>رجّع</button>
       <button id="cmdGo" type="button" onclick="runCmd()">نفّذ</button>
     </div>
@@ -1399,7 +1444,8 @@ body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.65}
     </section>
 
     <section class="leads" id="leadsScreen" hidden>
-      <div class="ld-head"><h1>الليدز</h1><span id="ldTotal"></span></div>
+      <div class="ld-head"><span class="dot" id="ldDot" title="حالة القارئ"></span><h1>الليدز</h1><span id="ldTotal"></span></div>
+      <div class="hero"><button class="hero-num zero" id="heroNum" type="button">٠</button><div class="hero-lbl">مستنيين رد · اضغط</div><div class="hero-sub" id="heroSub"></div></div>
       <div class="ld-bar">
         <div class="ld-filters" id="ldFilters">
           <button class="ld-chip on" type="button" data-f="all">الكل <i id="ldC_all"></i></button>
@@ -1412,6 +1458,7 @@ body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.65}
         </div>
         <input id="ldSearch" class="ld-search" type="text" placeholder="ابحث بالاسم أو الرقم">
       </div>
+      <div class="ld-sug" id="ldSug" hidden></div>
       <div class="hm-empty" id="homeEmpty">
         <h1>لسه مفيش حد متسجل</h1>
         <p id="homeEmptyHow">افتح واتساب، سيب انجز يقرا المحادثات، وبعدها اضغط «افحص».</p>
@@ -1659,16 +1706,28 @@ function reportLayout(){
   }
 }
 /* الشريط اللي فوق بيتشال في الرئيسية وبيظهر لما يبقى فيه تاب مفتوح */
+function browseOn(){ try{ return localStorage.getItem("anjz.browse")==="1"; }catch(e){ return false; } }
+function applyBrowse(){
+  var nav=document.querySelector("nav"), tabs=document.getElementById("tabs"), b=document.getElementById("browseToggle");
+  var on=browseOn();
+  if(nav) nav.hidden=!on;
+  if(tabs) tabs.hidden=!on;
+  if(b) b.classList.toggle("on",on);
+  try{ reportLayout(); }catch(e){}
+}
 function syncNav(){
   const nav=document.querySelector("nav");
   const bar=document.getElementById("tabs");
   if(!nav||!bar) return;
   const n=bar.querySelectorAll(".tab").length;
   /* شريط العنوان يفضل ظاهر دايمًا — هو المكان اللي بيفتح منه المواقع */
-  const hide=false;
+  const hide=!browseOn();
   if(nav.hidden!==hide){ nav.hidden=hide; setTimeout(reportLayout,30); }
 }
 document.addEventListener("DOMContentLoaded",function(){
+  var bt=document.getElementById("browseToggle");
+  if(bt) bt.addEventListener("click",function(){ try{ localStorage.setItem("anjz.browse", browseOn()?"0":"1"); }catch(e){} applyBrowse(); });
+  applyBrowse();
   const bar=document.getElementById("tabs");
   if(bar&&window.MutationObserver){ try{ new MutationObserver(syncNav).observe(bar,{childList:true}); }catch(e){} }
   syncNav();
@@ -1707,6 +1766,7 @@ function renderCmdChips(){
   cmdImages.forEach(function(im,i){
     const chip=document.createElement("span");
     chip.style.cssText="display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:2px 8px;font-size:11px";
+    if(im.url){ const th=document.createElement("img"); th.src=im.url; th.style.cssText="width:34px;height:22px;object-fit:cover;border-radius:4px;border:1px solid var(--line)"; chip.appendChild(th); }
     const t=document.createElement("span"); t.textContent=(im.name||("ملف "+(i+1))).slice(0,22);
     const x=document.createElement("button"); x.type="button"; x.textContent="✕";
     x.style.cssText="border:0;background:transparent;color:inherit;cursor:pointer;font-size:11px";
@@ -2065,15 +2125,57 @@ function cmdPlan(text){
 (function(){
   const mic=document.getElementById("cmdMic");
   if(mic){
-    mic.addEventListener("pointerdown", function(e){ e.preventDefault(); cmdVoiceStart(mic); });
-    mic.addEventListener("pointerup", function(e){ e.preventDefault(); cmdVoiceStop(); });
-    mic.addEventListener("pointercancel", function(){ cmdVoiceStop(); });
-    mic.addEventListener("pointerleave", function(){ cmdVoiceStop(); });
+    mic.addEventListener("click", function(e){ e.preventDefault(); cmdVoiceToggle(mic); });
   }
   const sv=document.getElementById("cmdStopVoice");
   if(sv) sv.addEventListener("click", function(){ stopSpeaking(); });
 })();
 
+let cmdSr=null;
+function cmdVoiceToggle(btn){
+  const inp=document.getElementById("cmdInput");
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ cmdRender("التحويل الصوتي مش متاح هنا. اكتب الأمر، أو جرّب مايك ويندوز (Win+H)."); return; }
+  if(cmdSr){ try{ cmdSr.stop(); }catch(e){} return; }
+  const r=new SR();
+  cmdSr=r; r.lang="ar-EG"; r.continuous=true; r.interimResults=true; r.maxAlternatives=1;
+  let finalTxt="";
+  r.onstart=function(){ if(btn) btn.classList.add("rec"); cmdRender("بسمع… اتكلم، واضغط المايك تاني لما تخلص."); };
+  r.onresult=function(e){
+    let inter="";
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const res=e.results[i]; const t=(res[0]&&res[0].transcript)||"";
+      if(res.isFinal) finalTxt+=t+" "; else inter+=t;
+    }
+    if(inp) inp.value=(finalTxt+inter).trim().slice(0,500);
+  };
+  r.onerror=function(e){
+    if(btn) btn.classList.remove("rec"); cmdSr=null;
+    const err=String((e&&e.error)||"");
+    if(err==="not-allowed"||err==="service-not-allowed") cmdRender("مفيش صلاحية مايك — افتح الإعدادات واسمح للميكروفون.");
+    else if(err==="no-speech") cmdRender("مسِعتش حاجة — اضغط المايك واتكلم تاني.");
+    else if(err==="network") cmdRender("تحويل الكلام محتاج إنترنت، والاتصال واقع.");
+    else cmdRender("المايك وقف: "+err);
+  };
+  r.onend=function(){
+    if(btn) btn.classList.remove("rec"); cmdSr=null;
+    const txt=String((inp&&inp.value)||"").trim();
+    if(txt && finalTxt.trim()) setTimeout(function(){ try{ runCmd(); }catch(e){} },150);
+    else if(!txt) cmdRender("مسِعتش كلام — اضغط المايك واتكلم تاني.");
+  };
+  try{ r.start(); }catch(e){ cmdSr=null; if(btn) btn.classList.remove("rec"); cmdRender("المايك مشتغلش."); }
+}
+async function cmdShot(){
+  if(!window.anjzBrowser||!window.anjzBrowser.captureScreen){ cmdRender("تصوير الشاشة مش متاح في النسخة دي."); return; }
+  cmdRender("بصوّر الشاشة…");
+  let r=null;
+  try{ r=await window.anjzBrowser.captureScreen(); }catch(e){ r=null; }
+  if(!r||!r.ok||!r.dataUrl){ cmdRender("مقدرتش آخد صورة الشاشة"+(r&&r.error?(" — "+r.error):"")+"."); return; }
+  const b64=String(r.dataUrl).split(",")[1]||"";
+  cmdImages.push({kind:"image", mime:"image/png", name:"الشاشة", data:b64, url:r.dataUrl});
+  renderCmdChips();
+  cmdRender("الصورة اتعلقت. قول «صلح ده» أو «إيه ده».");
+}
 async function cmdExecute(plan){
   CMD.pending=null;
   cmdRender("…");
@@ -6357,15 +6459,20 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   function leadRow(x, waiting, showStatus){
     var r=document.createElement("div"); r.className="hm-row";
-    var av=document.createElement("div"); av.className="hm-av";
-    av.textContent=String((x&&x.name)||"؟").trim().charAt(0)||"؟";
     var who=document.createElement("div"); who.className="hm-who";
     var b=document.createElement("b"); b.textContent=String((x&&x.name)||"—");
-    var sp=document.createElement("span"); sp.textContent=String((x&&x.platform)||"");
-    who.appendChild(b); who.appendChild(sp);
+    var sub=document.createElement("div"); sub.className="hm-sub";
+    var agTxt=ageText(x&&x.firstSeen);
+    var stSp=document.createElement("span"); stSp.className="st"+(waiting?" w":"");
+    stSp.textContent=leadStatus(x)||"محتاج رد";
+    var dotTxt=document.createElement("span"); dotTxt.textContent="·";
+    var agSp=document.createElement("span"); agSp.textContent=agTxt;
+    sub.appendChild(stSp); sub.appendChild(dotTxt); sub.appendChild(agSp);
+    who.appendChild(b); who.appendChild(sub);
+    stSp.addEventListener("click",function(ev){ ev.stopPropagation(); openStatusMenu(x, stSp); });
     var nd=document.createElement("div"); nd.className="hm-need"; nd.textContent=String((x&&x.need)||"");
-    r.appendChild(av); r.appendChild(who); r.appendChild(nd);
-    if(showStatus){
+    r.appendChild(who); r.appendChild(nd);
+    if(false){
       var s=leadStatus(x);
       var sb=document.createElement("button"); sb.type="button";
       sb.className="ld-stbtn"+(isBooked(x)?" ok":"");
@@ -6379,13 +6486,12 @@ document.addEventListener("DOMContentLoaded", function(){
       sb.addEventListener("click",function(ev){ ev.stopPropagation(); openStatusMenu(x,sb); });
       r.appendChild(sb);
     }
-    var ag=document.createElement("div"); ag.className="hm-age"; ag.textContent=ageText(x&&x.firstSeen);
-    r.appendChild(ag);
+
     var ph=String((x&&x.phone)||"").replace(/[^0-9]/g,"");
     var hasPhone=ph.length>=10;
     if(!hasPhone){
-      var tag=document.createElement("span"); tag.className="hm-tag"; tag.textContent="مفيش رقم";
-      r.appendChild(tag);
+      var tag=document.createElement("span"); tag.className="hm-tag"; tag.textContent="· مفيش رقم"; tag.style.cssText="font-size:11px;color:#7f8c95";
+      sub.appendChild(tag);
     }
     var btn=document.createElement("button"); btn.type="button";
     btn.className="hm-btn"+(hasPhone&&waiting?" go":"");
@@ -6531,9 +6637,11 @@ document.addEventListener("DOMContentLoaded", function(){
     if(rowsBox) rowsBox.hidden=(c.total===0);
     if(foot) foot.hidden=(c.total===0);
     if(c.total===0) paintReadState();
+    paintDot(); paintSug();
     if(el("ldTotal")) el("ldTotal").textContent=c.total?(arNum(c.total)+" ليد"):"";
     var m={all:c.total,wait:c.wait,req:c.requested,booked:c.booked,replied:c.replied,unclear:c.unclear,other:c.other};
     Object.keys(m).forEach(function(k){ var e=el("ldC_"+k); if(e) e.textContent=arNum(m[k]); });
+    paintHero(c.wait);
     var oth=document.getElementById("ldChipOther");
     if(oth) oth.hidden=!(c.other>0);
     var box=el("ldRows"); if(!box) return;
@@ -6561,20 +6669,64 @@ document.addEventListener("DOMContentLoaded", function(){
     }
     list.slice(0,200).forEach(function(x){ box.appendChild(leadRow(x, leadStatus(x)==="محتاج رد", true)); });
   }
+  function heroCount(to){
+    var e=el("heroNum"); if(!e) return;
+    var first=!e.getAttribute("data-n");
+    var from=parseInt(String(e.getAttribute("data-n")||"0"),10)||0;
+    e.setAttribute("data-n",String(to));
+    e.classList.toggle("zero",!(to>0));
+    e.classList.toggle("word",!(to>0));
+    if(to<=0){ e.textContent="صفر"; return; }
+    if(first||from===to){ e.textContent=arNum(to); return; }
+    var t0=null, dur=420;
+    function step(ts){ if(!t0) t0=ts; var p=Math.min(1,(ts-t0)/dur); p=1-Math.pow(1-p,3);
+      e.textContent=arNum(Math.round(from+(to-from)*p)); if(p<1) requestAnimationFrame(step); else if(to<=0) e.textContent="صفر"; }
+    requestAnimationFrame(step);
+  }
+  function paintHero(n){
+    heroCount(n||0);
+    var b=el("heroNum"); if(b&&!b.getAttribute("data-wired")){ b.setAttribute("data-wired","1");
+      b.addEventListener("click",function(){ LD.filter="wait"; LD.q=""; var s=el("ldSearch"); if(s) s.value=""; paintLeads(); var ch=document.querySelector('.ld-chip[data-f="wait"]'); if(ch) ch.classList.add("on"); }); }
+  }
+  function paintDot(){
+    var d=el("ldDot"); if(!d) return;
+    var t=String(tabUrl()||""); var onWA=/web\.whatsapp\.com/i.test(t);
+    var g=LD.diag||null; var ok=onWA && g && g.listRows>0;
+    d.className="dot"+(ok?" on":(onWA?"":" off"));
+    if(!d.getAttribute("data-wired")){ d.setAttribute("data-wired","1");
+      d.addEventListener("click",function(){ var r=el("ldRead"); if(r){ r.scrollIntoView({block:"center"}); r.style.outline="2px solid #62d5c2"; setTimeout(function(){ r.style.outline=""; },1600); } }); }
+  }
+  function paintSug(){
+    var box=el("ldSug"); if(!box) return;
+    var items=(LD.items||[]).slice();
+    var wait=items.filter(function(x){ return leadStatus(x)==="محتاج رد"; });
+    var first=wait[0]||null;
+    var out=[];
+    if(first&&first.name) out.push({t:"رد على "+first.name, f:"wait", q:String(first.name)});
+    out.push({t:"مين مستني رد", f:"wait", q:""});
+    var today=items.filter(function(x){ try{ var ts=x.lastAt||x.at||x.ts; if(!ts) return false; var dd=new Date(ts); var n=new Date(); return dd.toDateString()===n.toDateString(); }catch(e){ return false; } });
+    out.push({t:"أرقام النهاردة"+(today.length?" ("+arNum(today.length)+")":""), f:"all", q:""});
+    box.innerHTML="";
+    out.slice(0,3).forEach(function(o){ var b=document.createElement("button"); b.type="button"; b.textContent=o.t;
+      b.addEventListener("click",function(){ LD.filter=o.f; LD.q=o.q; var s=el("ldSearch"); if(s) s.value=o.q; box.hidden=true; paintLeads(); });
+      box.appendChild(b); });
+  }
   function paintReadState(){
-    var box=el("ldRead"); if(!box) return;
+    var box=el("ldRead");
+    var sub=el("heroSub");
+    var set=function(t){ if(box) box.innerHTML=t; if(sub) sub.innerHTML=t; };
     var d=LD.diag||null;
     var t=String(tabUrl()||"");
     var onWA=/web\.whatsapp\.com/i.test(t);
-    if(HOME.err){ box.innerHTML="<b>القارئ:</b> "+String(HOME.err); return; }
-    if(!onWA){ box.innerHTML="<b>القارئ:</b> واتساب مقفول. اضغط «افتح واتساب» وبعدها «افحص»."; return; }
-    if(!d){ box.innerHTML="<b>القارئ:</b> واتساب مفتوح، لسه مفيش فحص. اضغط «افحص»."; return; }
-    if(d.paneSide===false){ box.innerHTML="<b>القارئ:</b> الصفحة لسه بتحمّل (مفيش قايمة محادثات بعد). استنى ثانية واضغط «افحص»."; return; }
+    if(HOME.err){ set("القارئ: "+String(HOME.err)); return; }
+    if(!onWA){ set("القارئ: واتساب مقفول — اضغط «افحص»."); return; }
+    if(!d){ set("القارئ: واتساب مفتوح، لسه مفيش فحص — اضغط «افحص»."); return; }
+    if(d.paneSide===false){ set("القارئ: الصفحة لسه بتحمّل — استنى ثانية واضغط «افحص»."); return; }
     var sel="", best=0;
     try{ Object.keys(d.selectors||{}).forEach(function(k){ var v=d.selectors[k]||{}; if((v.usable||0)>best){ best=v.usable; sel=k; } }); }catch(e){}
-    if(d.listRows>0 && best===0){ box.innerHTML="<b>القارئ:</b> واتساب فيه "+arNum(d.listRows)+" صف، بس مفيش صف فهمته. واتساب غيّر شكله."; return; }
-    if(best===0){ box.innerHTML="<b>القارئ:</b> واتساب مفتوح، شايف ٠ محادثة. اتأكد إن فيه محادثات في القايمة."; return; }
-    box.innerHTML="<b>القارئ:</b> واتساب مفتوح، لقيت "+arNum(best)+" صف. اضغط «افحص».";
+    if(d.listRows>0 && best===0){ set("القارئ: واتساب فيه "+arNum(d.listRows)+" صف، بس مفيش صف فهمته."); return; }
+    if(best===0){ set("القارئ: واتساب مفتوح، شايف ٠ محادثة."); return; }
+    set("القارئ: واتساب مفتوح، لقيت "+arNum(best)+" صف.");
   }
   function paintScanLine(){
     var s=LD.lastScan;
@@ -6637,6 +6789,11 @@ document.addEventListener("DOMContentLoaded", function(){
       Array.prototype.forEach.call(fl.querySelectorAll(".ld-chip"),function(x){ x.classList.toggle("on",x===b); });
       paintLeads();
     });
+    var sg=el("ldSug");
+    if(sg&&!sg.getAttribute("data-wired")){ sg.setAttribute("data-wired","1");
+      var si=el("ldSearch");
+      if(si){ si.addEventListener("focus",function(){ paintSug(); sg.hidden=false; });
+              si.addEventListener("blur",function(){ setTimeout(function(){ sg.hidden=true; },180); }); } }
     var se=el("ldSearch");
     if(se) se.addEventListener("input",function(){ LD.q=normAr(se.value||""); paintLeads(); });
     var ci2=el("cmdInput");

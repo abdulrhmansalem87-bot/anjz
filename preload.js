@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld("anjzBrowser", {
   forward: () => ipcRenderer.invoke("browser:forward"),
   reload: () => ipcRenderer.invoke("browser:reload"),
 
+  captureScreen: () => ipcRenderer.invoke("shot:screen"),
+
   /* التبويبات */
   newTab: address => ipcRenderer.invoke("browser:new-tab", address),
   switchTab: id => ipcRenderer.invoke("browser:switch-tab", id),

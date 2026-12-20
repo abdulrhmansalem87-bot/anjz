@@ -1669,7 +1669,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 97;
+const BUILD = 100;
 const LOCAL_REV = 1;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
@@ -4791,6 +4791,26 @@ ipcMain.handle("ai:raw", async (event, payload) => {
     }
   }
   return { ok: false, error: lastErr || "unknown" };
+});
+
+ipcMain.handle("shot:screen", async () => {
+  try {
+    const { desktopCapturer, screen } = require("electron");
+    const d = screen.getPrimaryDisplay();
+    const sc = d.scaleFactor || 1;
+    const sources = await desktopCapturer.getSources({
+      types: ["screen"],
+      thumbnailSize: { width: Math.round(d.size.width * sc), height: Math.round(d.size.height * sc) }
+    });
+    if (!sources || !sources.length) return { ok: false, error: "no-source" };
+    const s = sources.find(x => String(x.display_id) === String(d.id)) || sources[0];
+    const img = s.thumbnail;
+    const size = img.getSize();
+    const out = size.width > 1600 ? img.resize({ width: 1600, quality: "good" }) : img;
+    return { ok: true, dataUrl: out.toDataURL(), width: size.width, height: size.height };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
 });
 
 ipcMain.handle("ai:ask", async (event, payload) => {
