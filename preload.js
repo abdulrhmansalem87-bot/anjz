@@ -28,6 +28,16 @@ contextBridge.exposeInMainWorld("anjzBrowser", {
 
   /* الليدز */
   leadsToday: () => ipcRenderer.invoke("leads:today"),
+  leadsAll: () => ipcRenderer.invoke("leads:all"),
+  leadsPath: () => ipcRenderer.invoke("leads:path"),
+  leadsSetStatus: (k, status) => ipcRenderer.invoke("leads:set-status", { k: k, status: status }),
+  leadsUndo: () => ipcRenderer.invoke("leads:undo"),
+  leadsUndoState: () => ipcRenderer.invoke("leads:undo-state"),
+  scanStart: () => ipcRenderer.invoke("scan:start"),
+  scanStep: max => ipcRenderer.invoke("scan:step", max),
+  scanStop: () => ipcRenderer.invoke("scan:stop"),
+  scanState: () => ipcRenderer.invoke("scan:state"),
+  onScanProgress: cb => ipcRenderer.on("scan:progress", (event, d) => cb(d)),
 
   /* ملخص الوارد */
   inboxSummary: max => ipcRenderer.invoke("inbox:summary", max),
@@ -48,6 +58,7 @@ contextBridge.exposeInMainWorld("anjzBrowser", {
 
   /* التخطيط واللوحة الجانبية */
   setLayout: top => ipcRenderer.invoke("layout:set-top", top),
+  setLayoutBottom: bottom => ipcRenderer.invoke("layout:set-bottom", bottom),
   setPanel: width => ipcRenderer.invoke("layout:set-panel", width),
 
   /* افتح العنوان ده في المتصفح اللي عندك (كروم ببروفايلاتك) */

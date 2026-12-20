@@ -40,6 +40,7 @@ let tabs = [];
 let activeTabId = null;
 let nextTabId = 1;
 let topOffset = DEFAULT_TOP;
+let bottomOffset = 0;
 let panelWidth = 0;
 
 let workspaces = [];
@@ -490,7 +491,7 @@ function layoutViews() {
     let box = { x: left, y: top, width: 0, height: 0 };
     if (show) {
       const fullW = Math.max(0, width - left);
-      const fullH = Math.max(0, height - top);
+      const fullH = Math.max(0, height - top - bottomOffset);
       if (tab.mode === "mobile") {
         const w = Math.min(430, fullW);
         box = { x: left + Math.floor((fullW - w) / 2), y: top, width: w, height: fullH };
@@ -1167,6 +1168,14 @@ ipcMain.handle("layout:set-top", (event, top) => {
   return true;
 });
 
+ipcMain.handle("layout:set-bottom", (event, bottom) => {
+  if (!isTrusted(event)) return false;
+  if (!Number.isFinite(bottom) || bottom < 0 || bottom > 400) return false;
+  bottomOffset = Math.round(bottom);
+  layoutViews();
+  return true;
+});
+
 ipcMain.handle("layout:set-panel", (event, width) => {
   if (!isTrusted(event)) return false;
   if (!Number.isFinite(width) || width < 0) return false;
@@ -1660,7 +1669,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 81;
+const BUILD = 94;
 const LOCAL_REV = 1;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
@@ -1814,6 +1823,11 @@ function applyStagedUpdate() {
       if (!fs.existsSync(src)) return;
       const body = fs.readFileSync(src);
       if (body.length < 500) throw new Error("small " + k);
+      const want = meta && meta.md5 ? meta.md5[k] : "";
+      if (want) {
+        const got = crypto.createHash("md5").update(body).digest("hex");
+        if (got !== String(want).toLowerCase()) throw new Error("md5 " + k);
+      }
       fs.writeFileSync(files[k], body);
     });
     try { fs.unlinkSync(ready); } catch (e) {}
@@ -1884,12 +1898,20 @@ async function checkForUpdate() {
       if (!body || body.length < 500) throw new Error("bad " + name);
       if (name === "main.js" && body.indexOf("const BUILD = ") === -1) throw new Error("main.js not js");
       if (name === "index.html" && body.indexOf("</html>") === -1) throw new Error("index.html truncated");
+      const wantMd5 = { "main.js": meta.md5_main, "preload.js": meta.md5_preload, "index.html": meta.md5_index }[name];
+      if (wantMd5) {
+        const gotMd5 = crypto.createHash("md5").update(body).digest("hex");
+        if (gotMd5 !== String(wantMd5).toLowerCase()) throw new Error("md5 " + name);
+      }
       fs.writeFileSync(path.join(dir, name), body);
     }
-    fs.writeFileSync(path.join(dir, "ready.json"), JSON.stringify({ version: remote, rev: srcState.rev, from: BUILD, fromRev: LOCAL_REV, at: Date.now() }));
+    const md5map = {};
+    for (const name of UPDATE_NAMES) { try { md5map[name] = crypto.createHash("md5").update(fs.readFileSync(path.join(dir, name))).digest("hex"); } catch (e2) {} }
+    fs.writeFileSync(path.join(dir, "ready.json"), JSON.stringify({ version: remote, rev: srcState.rev, from: BUILD, fromRev: LOCAL_REV, at: Date.now(), md5: md5map }));
     srcState.state = "newer";
     if (win && !win.isDestroyed()) win.webContents.send("update:ready", { version: remote });
   } catch (e) {
+    try { const dir = updateDir(); for (const name of UPDATE_NAMES) { const p = path.join(dir, name); if (fs.existsSync(p)) fs.unlinkSync(p); } const r = path.join(dir, "ready.json"); if (fs.existsSync(r)) fs.unlinkSync(r); } catch (e2) {}
     const d = describeErr(e);
     srcState.err = d.say;
     srcState.cause = d.cause;
@@ -3779,7 +3801,256 @@ ipcMain.handle("tasks:run", async (event, id) => {
   catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
 });
 
+async function classifyRows(collected) {
+  const key = String(readCfg().geminiKey || "").trim();
+  let rows = collected.map(c => ({ name: c.name, unread: c.unread, need: "", qualified: "غامض", status: "مش واضح", messages: c.messages, phone: leadPhoneFrom((c.messages || []).join(" ")) }));
+
+  if (key) {
+    const block = collected.map((c, i) =>
+      "### محادثة " + (i + 1) + " — " + c.name + " (رسايل غير مقروءة: " + c.unread + ")\n" +
+      (c.messages && c.messages.length ? c.messages.join("\n") : "(مقدرتش أقرا الرسايل)")
+    ).join("\n\n");
+
+    const sys = [
+      "أنت تصنّف محادثات واتساب لصاحب شغل إيجار عربيات في مصر.",
+      "لكل محادثة طلّع:",
+      "- need: اللي العميل عايزه في ٦ كلمات بالعامية المصرية",
+      "- qualified: نعم / لا / غامض  (نعم لو سأل عن سعر أو معاينة أو موعد أو تفاصيل جدية؛ لا لو سبام أو غلط رقم أو بيسأل وبس)",
+      "- status: واحد من دول بالظبط: محتاج رد / اترد عليه / طلب معاينة / معاينة مؤكدة / مش واضح",
+      "  (طلب معاينة = طلب ميعاد لكن لسه ماتأكدش. معاينة مؤكدة = الميعاد اتحدد بكلام صريح من الطرفين في المحادثة نفسها.)",
+      "  ممنوع تحسب «معاينة مؤكدة» بالاستنتاج — لازم يبقى فيه سطر صريح فيه يوم أو ساعة اتقبلت.",
+      "رد بـJSON بس، مصفوفة من العناصر، بنفس ترتيب وعدد المحادثات:",
+      '[{"name":"...","need":"...","qualified":"نعم","status":"محتاج رد"}]',
+      "مفيش أي كلام تاني قبل أو بعد الـJSON."
+    ].join("\n");
+
+    let lastErr = "";
+    for (const m of await pickModels(key)) {
+      try {
+        const r = await geminiCall(m, key, sys + "\n\n" + block, 60000, 2500);
+        if (r && r.ok && r.text) {
+          const parsed = parseJsonArray(r.text);
+          if (parsed && parsed.length) {
+            rows = collected.map((c, i) => {
+              const p = parsed[i] || {};
+              return {
+                name: c.name,
+                unread: c.unread,
+                need: String(p.need || "").slice(0, 120),
+                qualified: String(p.qualified || "غامض"),
+                status: String(p.status || "مش واضح"),
+                messages: (c.messages || []).slice(-4),
+                phone: leadPhoneFrom((c.messages || []).join(" "))
+              };
+            });
+          }
+          break;
+        }
+        lastErr = (r && r.error) || "empty";
+      } catch (err) {
+        lastErr = String((err && err.message) || err);
+        if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED|403/i.test(lastErr)) break;
+      }
+    }
+    if (lastErr && rows.every(r => !r.need)) rows = rows.map(r => Object.assign({}, r, { note: "التصنيف فشل: " + lastErr }));
+  }
+  return rows;
+}
+
+/* ---------- محرك الفحص بالدفعات: ١٠ محادثات في المرة، بيتحفظ بعد كل محادثة ---------- */
+const SCAN_BATCH = 10;
+const SCAN_CHAT_MS = 3000;
+
+function scanFile() { return path.join(app.getPath("userData"), "scan-state.json"); }
+let scanState = null;
+
+function loadScanState() {
+  try { scanState = JSON.parse(fs.readFileSync(scanFile(), "utf8")); } catch (e) { scanState = null; }
+  if (scanState && (!Array.isArray(scanState.queue) || typeof scanState.cursor !== "number")) scanState = null;
+}
+function saveScanState() {
+  try {
+    fs.mkdirSync(app.getPath("userData"), { recursive: true });
+    fs.writeFileSync(scanFile(), JSON.stringify(scanState || {}, null, 0));
+  } catch (e) {}
+}
+function scanSay(stage, done, total, name) {
+  try {
+    if (win && !win.isDestroyed()) win.webContents.send("scan:progress", { stage: stage, done: done || 0, total: total || 0, name: name || "", at: Date.now() });
+  } catch (e) {}
+}
+function capped(p, ms, tag) {
+  return Promise.race([
+    Promise.resolve(p).catch(err => ({ ok: false, error: String((err && err.message) || err) })),
+    new Promise(res => setTimeout(() => res({ __timeout: true, tag: tag }), ms))
+  ]);
+}
+
+async function readOneChat(t) {
+  const rec = { name: t.name, unread: t.unread, messages: [] };
+  const work = (async () => {
+    const found = await capped(runInPage(findRowByNameFn, t.name), 900, "find");
+    if (!found || found.__timeout || !found.ok) { rec.error = (found && found.__timeout) ? "timeout" : "not-found"; return rec; }
+    await capped(runInPage(clickRowFn, found.i), 900, "click");
+    await sleep(700 + Math.random() * 400);
+    const r = await capped(runInPage(readChatFn), 2000, "read");
+    if (r && !r.__timeout && r.ok) { rec.title = r.title || t.name; rec.messages = (r.messages || []).slice(-16); }
+    else rec.error = (r && r.__timeout) ? "timeout" : ((r && r.error) || "read-failed");
+    return rec;
+  })();
+  const out = await capped(work, SCAN_CHAT_MS, "chat");
+  if (out && out.__timeout) { rec.error = "timeout"; return rec; }
+  return out || rec;
+}
+
+async function scanStart() {
+  const scan = await capped(runInPage(pageScanFn), 10000, "scan");
+  if (!scan || scan.__timeout) return { ok: false, error: "الصفحة مش بترد — اتأكد إن تاب واتساب مفتوح ومش مشغول" };
+  if (scan.platform && scan.platform !== "whatsapp") return { ok: false, error: "whatsapp-only" };
+  const freshEnough = scanState && (Date.now() - Number(scanState.startedAt || 0)) < 6 * 3600 * 1000;
+  if (scanState && !freshEnough) { scanState = null; saveScanState(); }
+  if (scanState && scanState.cursor < scanState.queue.length && !scanState.finished) {
+    scanState.stopRequested = false; saveScanState();
+    return { ok: true, resume: true, total: scanState.queue.length, done: scanState.cursor, scanned: scanState.scanned };
+  }
+  const targets = (scan.items || []).filter(x => x.unread > 0).map(x => ({ name: x.name, unread: x.unread }));
+  scanState = {
+    queue: targets, cursor: 0, total: targets.length, scanned: Number(scan.chats || 0),
+    unreadTotal: Number(scan.chipTotal || scan.unreadMsgs || 0), startedAt: Date.now(),
+    stopRequested: false, finished: false, skipped: []
+  };
+  saveScanState();
+  return { ok: true, resume: false, total: targets.length, done: 0, scanned: scanState.scanned, unreadTotal: scanState.unreadTotal };
+}
+
+async function scanStep(max) {
+  if (!scanState) return { ok: false, error: "no-state" };
+  if (scanState.finished) return { ok: true, done: scanState.total, total: scanState.total, finished: true };
+  const n = Math.max(1, Math.min(20, Number(max) || SCAN_BATCH));
+  const t0 = Date.now();
+  const collected = [];
+  let i = 0;
+  while (i < n && scanState.cursor < scanState.queue.length && !scanState.stopRequested) {
+    const t = scanState.queue[scanState.cursor];
+    scanSay("chat", scanState.cursor + 1, scanState.queue.length, t.name);
+    let rec;
+    try { rec = await readOneChat(t); } catch (e) { rec = { name: t.name, unread: t.unread, messages: [], error: String((e && e.message) || e) }; }
+    if (rec.error === "timeout") scanState.skipped.push(t.name);
+    collected.push(rec);
+    scanState.cursor++;
+    saveScanState();
+    i++;
+  }
+  let stats = null, rows = [];
+  try { rows = await classifyRows(collected); } catch (e) { rows = collected.map(c => ({ name: c.name, unread: c.unread, need: "", qualified: "غامض", status: "مش واضح", messages: c.messages || [], phone: leadPhoneFrom((c.messages || []).join(" ")) })); }
+  try { stats = upsertLeads("whatsapp", rows); } catch (e) {}
+  const stopped = !!scanState.stopRequested;
+  const finished = scanState.cursor >= scanState.queue.length;
+  const done = scanState.cursor, total = scanState.queue.length;
+  if (finished) {
+    try { const c = readCfg(); c.lastScan = { at: Date.now(), chats: Number(scanState.scanned || 0), added: Number((stats && stats.added) || 0) }; writeCfg(c); } catch (e) {}
+    scanState = null;
+    saveScanState();
+  } else if (stopped) {
+    scanState.stopRequested = false;
+    saveScanState();
+  }
+  return {
+    ok: true, done: done, total: total, finished: finished, stopped: stopped,
+    added: (stats && stats.added) || 0, updated: (stats && stats.updated) || 0,
+    skipped: finished ? 0 : 0, seconds: Math.round((Date.now() - t0) / 100) / 10,
+    batch: collected.length
+  };
+}
+
+function scanStop() {
+  if (scanState) { scanState.stopRequested = true; saveScanState(); }
+  return { ok: true };
+}
+
+function scanInfo() {
+  if (!scanState) return { ok: true, active: false };
+  return { ok: true, active: true, done: scanState.cursor, total: scanState.queue.length, scanned: scanState.scanned };
+}
+
+ipcMain.handle("scan:start", () => scanStart());
+ipcMain.handle("scan:step", (event, max) => scanStep(max));
+ipcMain.handle("scan:stop", () => scanStop());
+ipcMain.handle("scan:state", () => scanInfo());
+
 ipcMain.handle("leads:today", () => leadsToday());
+
+ipcMain.handle("leads:all", () => {
+  try {
+    return {
+      ok: true,
+      total: leads.length,
+      lastScan: (function () { try { return readCfg().lastScan || null; } catch (e) { return null; } })(),
+      items: leads.slice(0, 400).map(l => ({
+        k: l.k, name: l.name, platform: l.platform, need: l.need, status: l.status,
+        qualified: l.qualified, phone: l.phone || "", days: Array.isArray(l.days) ? l.days : [],
+        firstSeen: l.firstSeen, lastSeen: l.lastSeen
+      }))
+    };
+  } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
+});
+
+ipcMain.handle("leads:path", () => {
+  try { return { ok: true, path: leadsFile(), exists: fs.existsSync(leadsFile()) }; }
+  catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
+
+ipcMain.handle("leads:set-status", (event, payload) => {
+  try {
+    const p = payload || {};
+    const k = String(p.k || "");
+    const to = String(p.status || "");
+    const rec = leads.find(x => x.k === k);
+    if (!rec) return { ok: false, error: "not-found" };
+    const from = String(rec.status || "");
+    if (from === to) return { ok: true, unchanged: true, from: from, to: to };
+    pushUndo({ kind: "status", label: "حالة «" + String(rec.name || "") + "» ترجع «" + (from || "فاضي") + "»", at: Date.now(), k: k, from: from });
+    rec.status = to;
+    saveLeads();
+    return { ok: true, from: from, to: to };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
+
+ipcMain.handle("leads:undo-state", () => {
+  const e = undoStack[undoStack.length - 1];
+  return { ok: true, label: e ? String(e.label || "") : "", kind: e ? String(e.kind || "") : "" };
+});
+
+ipcMain.handle("leads:undo", () => {
+  try {
+    const e = undoStack.pop();
+    if (!e) return { ok: true, nothing: true };
+    if (e.kind === "scan") {
+      if (Array.isArray(e.addedKeys) && e.addedKeys.length) {
+        const kill = new Set(e.addedKeys);
+        leads = leads.filter(x => !kill.has(x.k));
+      }
+      for (const p of (e.patch || [])) {
+        const rec = leads.find(x => x.k === p.k);
+        if (!rec || !p.prev) continue;
+        if (p.prev.lastSeen !== undefined) rec.lastSeen = p.prev.lastSeen;
+        if (p.prev.need !== undefined) rec.need = p.prev.need;
+        if (p.prev.qualified !== undefined) rec.qualified = p.prev.qualified;
+        if (p.prev.status !== undefined) rec.status = p.prev.status;
+        if (p.prev.phone !== undefined) rec.phone = p.prev.phone;
+        if (Array.isArray(p.prev.days)) rec.days = p.prev.days.slice();
+      }
+      saveLeads();
+    } else if (e.kind === "status") {
+      const rec = leads.find(x => x.k === e.k);
+      if (!rec) { saveUndo(); return { ok: false, error: "not-found" }; }
+      rec.status = String(e.from || "");
+      saveLeads();
+    }
+    saveUndo();
+    return { ok: true, label: String(e.label || ""), kind: String(e.kind || "") };
+  } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
 
 ipcMain.handle("tabs:saved", () => {
   const all = [];
@@ -3841,30 +4112,78 @@ function saveLeads() {
   } catch (e) { console.error("Leads save:", e.message); }
 }
 
+/* ---------- رجّع: آخر إجراء على الليدز ---------- */
+function undoFile() { return path.join(app.getPath("userData"), "undo.json"); }
+let undoStack = [];
+function loadUndo() {
+  try {
+    const d = JSON.parse(fs.readFileSync(undoFile(), "utf8"));
+    undoStack = Array.isArray(d.stack) ? d.stack : [];
+  } catch (e) { undoStack = []; }
+}
+function saveUndo() {
+  try {
+    fs.mkdirSync(app.getPath("userData"), { recursive: true });
+    fs.writeFileSync(undoFile(), JSON.stringify({ stack: undoStack.slice(-12) }, null, 0));
+  } catch (e) { console.error("Undo save:", e.message); }
+}
+function arDigits(n) {
+  return String(n == null ? 0 : n).replace(/[0-9]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[d]; });
+}
+
+function pushUndo(e) {
+  undoStack.push(e);
+  if (undoStack.length > 12) undoStack.shift();
+  saveUndo();
+}
+
 function leadKey(platform, name) {
   return String(platform || "") + "::" + String(name || "").trim();
+}
+
+
+function leadPhoneFrom(text) {
+  var t = String(text || "");
+  var re = /(?:\+?20|0)?[\s-]?(1[0125])[\s-]?(\d{4})[\s-]?(\d{4})(?!\d)/g;
+  var m2;
+  while ((m2 = re.exec(t)) !== null) {
+    var d = "20" + m2[1] + m2[2] + m2[3];
+    if (d.length === 12) return d;
+  }
+  return "";
 }
 
 function upsertLeads(platform, rows) {
   const now = Date.now();
   const day = new Date().toISOString().slice(0, 10);
   let added = 0, updated = 0;
+  const addedKeys = [], patch = [];
   for (const r of rows || []) {
     const k = leadKey(platform, r.name);
     let rec = leads.find(x => x.k === k);
     if (!rec) {
       rec = { k: k, name: r.name, platform: platform, firstSeen: now, days: [] };
       leads.unshift(rec);
-      added++;
-    } else updated++;
+      addedKeys.push(k); added++;
+    } else {
+      patch.push({ k: k, prev: { lastSeen: rec.lastSeen, need: rec.need, qualified: rec.qualified, status: rec.status, phone: rec.phone, days: Array.isArray(rec.days) ? rec.days.slice() : [] } });
+      updated++;
+    }
     rec.lastSeen = now;
     rec.need = String(r.need || "").slice(0, 160) || rec.need || "";
     rec.qualified = String(r.qualified || "").slice(0, 20) || rec.qualified || "";
     rec.status = String(r.status || "").slice(0, 20) || rec.status || "";
+    if (r.phone) rec.phone = String(r.phone).replace(/[^0-9]/g, "").slice(0, 15);
     rec.days = Array.isArray(rec.days) ? rec.days : [];
     if (rec.days.indexOf(day) === -1) rec.days.push(day);
   }
   saveLeads();
+  if (added || updated) {
+    const label = added
+      ? ("شيل " + arDigits(added) + (added === 1 ? " ليد جديد" : " ليدز جداد"))
+      : ("رجّع تحديث " + arDigits(updated) + (updated === 1 ? " ليد" : " ليدز"));
+    pushUndo({ kind: "scan", label: label, at: now, addedKeys: addedKeys, patch: patch });
+  }
   return { added, updated, total: leads.length };
 }
 
@@ -3878,9 +4197,14 @@ function leadsToday() {
     newToday: today.filter(l => new Date(l.firstSeen).toISOString().slice(0, 10) === day).length,
     qualified: today.filter(l => l.qualified === "نعم").length,
     needReply: today.filter(l => l.status === "محتاج رد").length,
-    requested: today.filter(l => l.status === "طلب موعد").length,
-    booked: today.filter(l => l.status === "موعد مؤكد").length,
-    items: today.slice(0, 60).map(l => ({ name: l.name, platform: l.platform, need: l.need, qualified: l.qualified, status: l.status, lastSeen: l.lastSeen }))
+    replied: today.filter(l => l.status === "اترد عليه").length,
+    unclear: today.filter(l => l.status === "مش واضح").length,
+    requested: today.filter(l => l.status === "طلب معاينة" || l.status === "طلب موعد").length,
+    booked: today.filter(l => l.status === "معاينة مؤكدة" || l.status === "موعد مؤكد").length,
+    lastScan: (function () { try { return readCfg().lastScan || null; } catch (e) { return null; } })(),
+    items: today.slice(0, 60).map(l => ({ name: l.name, platform: l.platform, need: l.need, qualified: l.qualified, status: l.status, phone: l.phone || "", firstSeen: l.firstSeen, lastSeen: l.lastSeen })),
+    needsReply: leads.filter(l => l.status === "محتاج رد").sort((a, b) => (a.firstSeen || 0) - (b.firstSeen || 0)).slice(0, 30).map(l => ({ name: l.name, need: l.need, platform: l.platform, phone: l.phone || "", firstSeen: l.firstSeen, lastSeen: l.lastSeen })),
+    recent: leads.filter(l => l.status !== "محتاج رد").slice(0, 8).map(l => ({ name: l.name, need: l.need, platform: l.platform, status: l.status, phone: l.phone || "", firstSeen: l.firstSeen, lastSeen: l.lastSeen }))
   };
 }
 
@@ -3909,6 +4233,8 @@ function parseJsonArray(t) {
 
 async function inboxSummary(maxChats) {
   const scan = await runInPage(pageScanFn);
+  /* أنجز بيشتغل على واتساب بس — أي صفحة تانية بترجع سبب واضح */
+  if (scan && scan.platform && scan.platform !== "whatsapp") return { ok: false, error: "whatsapp-only" };
   const targets = (scan.items || []).filter(x => x.unread > 0).slice(0, maxChats || 12);
   if (!targets.length) return { ok: true, chats: [], scanned: scan.chats, unreadTotal: scan.chipTotal || scan.unreadMsgs || 0 };
 
@@ -3930,65 +4256,16 @@ async function inboxSummary(maxChats) {
     collected.push(rec);
   }
 
-  const key = String(readCfg().geminiKey || "").trim();
-  let rows = collected.map(c => ({ name: c.name, unread: c.unread, need: "", qualified: "غامض", status: "مش واضح", messages: c.messages }));
-
-  if (key) {
-    const block = collected.map((c, i) =>
-      "### محادثة " + (i + 1) + " — " + c.name + " (رسايل غير مقروءة: " + c.unread + ")\n" +
-      (c.messages && c.messages.length ? c.messages.join("\n") : "(مقدرتش أقرا الرسايل)")
-    ).join("\n\n");
-
-    const sys = [
-      "أنت تصنّف محادثات واتساب لصاحب شغل إيجار عربيات في مصر.",
-      "لكل محادثة طلّع:",
-      "- need: اللي العميل عايزه في ٦ كلمات بالعامية المصرية",
-      "- qualified: نعم / لا / غامض  (نعم لو سأل عن سعر أو معاينة أو موعد أو تفاصيل جدية؛ لا لو سبام أو غلط رقم أو بيسأل وبس)",
-      "- status: واحد من دول بالظبط: محتاج رد / اترد عليه / طلب موعد / موعد مؤكد / مش واضح",
-      "  (طلب موعد = طلب ميعاد لكن لسه ماتأكدش. موعد مؤكد = الميعاد اتحدد بكلام صريح من الطرفين في المحادثة نفسها.)",
-      "  ممنوع تحسب «موعد مؤكد» بالاستنتاج — لازم يبقى فيه سطر صريح فيه يوم أو ساعة اتقبلت.",
-      "رد بـJSON بس، مصفوفة من العناصر، بنفس ترتيب وعدد المحادثات:",
-      '[{"name":"...","need":"...","qualified":"نعم","status":"محتاج رد"}]',
-      "مفيش أي كلام تاني قبل أو بعد الـJSON."
-    ].join("\n");
-
-    let lastErr = "";
-    for (const m of await pickModels(key)) {
-      try {
-        const r = await geminiCall(m, key, sys + "\n\n" + block, 60000, 2500);
-        if (r && r.ok && r.text) {
-          const parsed = parseJsonArray(r.text);
-          if (parsed && parsed.length) {
-            rows = collected.map((c, i) => {
-              const p = parsed[i] || {};
-              return {
-                name: c.name,
-                unread: c.unread,
-                need: String(p.need || "").slice(0, 120),
-                qualified: String(p.qualified || "غامض"),
-                status: String(p.status || "مش واضح"),
-                messages: (c.messages || []).slice(-4)
-              };
-            });
-          }
-          break;
-        }
-        lastErr = (r && r.error) || "empty";
-      } catch (err) {
-        lastErr = String((err && err.message) || err);
-        if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED|403/i.test(lastErr)) break;
-      }
-    }
-    if (lastErr && rows.every(r => !r.need)) rows = rows.map(r => Object.assign({}, r, { note: "التصنيف فشل: " + lastErr }));
-  }
+  const rows = await classifyRows(collected);
 
   let leadStats = null;
   try { leadStats = upsertLeads(scan.platform || "unknown", rows); } catch (e) {}
+  try { const c = readCfg(); c.lastScan = { at: Date.now(), chats: Number((scan && scan.chats) || 0), added: Number((leadStats && leadStats.added) || 0) }; writeCfg(c); } catch (e) {}
 
   const qualified = rows.filter(r => r.qualified === "نعم").length;
   const needReply = rows.filter(r => r.status === "محتاج رد").length;
-  const requested = rows.filter(r => r.status === "طلب موعد").length;
-  const booked = rows.filter(r => r.status === "موعد مؤكد").length;
+  const requested = rows.filter(r => r.status === "طلب معاينة" || r.status === "طلب موعد").length;
+  const booked = rows.filter(r => r.status === "معاينة مؤكدة" || r.status === "موعد مؤكد").length;
 
   return {
     ok: true,
@@ -4005,7 +4282,8 @@ async function inboxSummary(maxChats) {
 }
 
 /* ---------- العقل: مفتاح الذكاء والمحرك ---------- */
-const AI_MODELS = ["gemini-4-carbon", "gemini-4-neon", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
+/* أسماء حقيقية متحققة من صفحة موديلات جوجل — ومفيش lite في أي مسار */
+const AI_MODELS = ["gemini-3.8-flash", "gemini-4-carbon", "gemini-4-neon"];
 
 function cfgPath() {
   return path.join(app.getPath("userData"), "anjz-config.json");
@@ -4108,8 +4386,9 @@ async function pickModels(key) {
   if (Date.now() - modelCache.at < 600000 && modelCache.list.length) return modelCache.list;
   try {
     const all = await listModels(key);
-    const good = all.filter(n => /flash|pro/i.test(n)).sort((a, b) => modelScore(b) - modelScore(a));
-    const list = good.length ? good : all.slice().sort((a, b) => modelScore(b) - modelScore(a));
+    const good = all.filter(n => /flash|pro/i.test(n) && !/lite/i.test(n)).sort((a, b) => modelScore(b) - modelScore(a));
+    const noLite = all.filter(n => !/lite/i.test(n));
+    const list = good.length ? good : noLite.slice().sort((a, b) => modelScore(b) - modelScore(a));
     if (list.length) { modelCache = { at: Date.now(), list }; try { const c = readCfg(); c.modelsCache = modelCache; writeCfg(c); } catch (e) {} }
     return list.length ? list : AI_MODELS;
   } catch (e) {
@@ -4208,6 +4487,196 @@ async function aiPickInputIndex() {
 }
 
 /* صوت → نص. بيستخدم نفس مفتاح المساعد، فمفيش تسجيل ولا تكلفة زيادة. */
+/* ---------- قاموس تصحيح التعرّف الصوتي (مدمج في main.js — التحديث بينزّل ٣ ملفات بس) ---------- */
+const GLOSSARY_EG = [ { "w": "فيرنا", "k": "car", "also": [ "فيرنا" ], "said": [ "فيرنوب", "فيرنة", "فيرنو", "فيرنا٢" ] }, { "w": "لانوس", "k": "car", "also": [ "لانوس", "لانوص" ], "said": [ "لانوس" ] }, { "w": "إيجل", "k": "car", "also": [ "إيجيل", "ايجيل", "إيجل" ], "said": [ "ايجيل", "إيجل" ] }, { "w": "لوجان", "k": "car", "also": [ "لوجان" ], "said": [ "لوجن", "لوجان" ] }, { "w": "تيجو", "k": "car", "also": [ "تيجو", "تيغو" ], "said": [ "تيجو" ] }, { "w": "سبورتاج", "k": "car", "also": [ "سبورتاج" ], "said": [ "سبورتج", "سبورتاش" ] }, { "w": "إلنترا", "k": "car", "also": [ "إلنترا", "النترا", "إلنترا" ], "said": [ "النترا" ] }, { "w": "سيراتو", "k": "car", "also": [ "سيراتو" ], "said": [ "سيرتو", "سيراتو" ] }, { "w": "بي واي دي", "k": "car", "also": [ "بي واي دي", "بي واي", "byd" ], "said": [ "بي واي دي", "بي واي د" ] }, { "w": "رينو", "k": "car", "also": [ "رينو" ], "said": [ "رينه", "رينو" ] }, { "w": "شيفروليه", "k": "car", "also": [ "شيفروليه" ], "said": [ "شفروليه", "شيفرلية" ] }, { "w": "هيونداي", "k": "car", "also": [ "هيونداي", "هيونداى" ], "said": [ "هونداي", "هيونداي" ] }, { "w": "كيا", "k": "car", "also": [ "كيا" ], "said": [ "كيا" ] }, { "w": "نيسان", "k": "car", "also": [ "نيسان" ], "said": [ "نيسن", "نيسان" ] }, { "w": "ليد", "k": "op", "also": [ "ليد", "ليدز", "lead" ], "said": [ "ليت", "ليد" ] }, { "w": "معاينة", "k": "op", "also": [ "معاينة", "معاينه" ], "said": [ "معاينة", "معينه" ] }, { "w": "عقد", "k": "op", "also": [ "عقد", "العقد" ], "said": [ "عقد" ] }, { "w": "إيجار يومي", "k": "op", "also": [ "إيجار يومي", "ايجار يومي", "إيجار يومى" ], "said": [ "ايجار يومي" ] }, { "w": "عداد مفتوح", "k": "op", "also": [ "عداد مفتوح" ], "said": [ "عداد مفتوح", "عداد مفتوح" ] }, { "w": "مقدم", "k": "op", "also": [ "مقدم", "المقدم" ], "said": [ "مقدم" ] }, { "w": "تأمين", "k": "op", "also": [ "تأمين", "تامين" ], "said": [ "تامين" ] }, { "w": "كاش", "k": "op", "also": [ "كاش", "cash" ], "said": [ "كاش" ] }, { "w": "تقسيط", "k": "op", "also": [ "تقسيط" ], "said": [ "تقسيط", "تقسيط" ] }, { "w": "عرض سعر", "k": "op", "also": [ "عرض سعر", "عرض السعر" ], "said": [ "عرض سعر" ] }, { "w": "متابعة", "k": "op", "also": [ "متابعة", "متابعه" ], "said": [ "متابعة", "متابعه" ] } ];
+
+const GLOSSARY = (function () {
+"use strict";
+/* ANJZ — طبقة تصحيح بعد التعرّف الصوتي.
+   بتشتغل على أي نص جاي من الصوت، قبل تنفيذ الأمر.
+   قاعدة: ممنوع تخترع. لو مفيش كلمة قريبة، الكلمة تفضل زي ما هي. */
+
+const WORD = /[\u0621-\u064Aa-zA-Z0-9]+/g;
+const DIAC = /[\u064B-\u0652\u0670\u0640]/g;
+
+function norm(s) {
+  return String(s || "")
+    .replace(DIAC, "")
+    .replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627")
+    .replace(/\u0649/g, "\u064A")
+    .replace(/\u0629/g, "\u0647")
+    .replace(/\u0624/g, "\u0648")
+    .replace(/\u0626/g, "\u064A")
+    .trim()
+    .toLowerCase();
+}
+
+const GROUPS = {
+  "\u0627": "A", "\u0621": "A", "\u0628": "B",
+  "\u062A": "T", "\u0637": "T", "\u062B": "S", "\u0633": "S", "\u0635": "S",
+  "\u062C": "J", "\u062D": "H", "\u0647": "H", "\u062E": "H",
+  "\u062F": "D", "\u0636": "D", "\u0630": "Z", "\u0638": "Z",
+  "\u0631": "R", "\u0632": "Z", "\u0634": "C", "\u0639": "E", "\u063A": "G",
+  "\u0641": "F", "\u0642": "K", "\u0643": "K", "\u0644": "L",
+  "\u0645": "M", "\u0646": "N", "\u0648": "W", "\u064A": "Y"
+};
+
+function phonKey(w) {
+  const n = norm(w).replace(/\s+/g, "");
+  let out = "";
+  for (let i = 0; i < n.length; i++) {
+    const ch = n[i];
+    if (/[a-z0-9]/.test(ch)) { out += ch.toUpperCase(); continue; }
+    const g = GROUPS[ch];
+    if (!g) continue;
+    if (g === "A" || g === "W" || g === "Y") { if (!out) out += g; continue; }
+    if (out.charAt(out.length - 1) === g) continue;
+    out += g;
+  }
+  return out;
+}
+
+function dist(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  if (Math.abs(m - n) > 3) return 9;
+  const d = [];
+  for (let i = 0; i <= m; i++) { d[i] = [i]; }
+  for (let j = 0; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const c = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+      let v = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+      if (i > 1 && j > 1 && a.charAt(i - 1) === b.charAt(j - 2) && a.charAt(i - 2) === b.charAt(j - 1)) {
+        v = Math.min(v, d[i - 2][j - 2] + 1);
+      }
+      d[i][j] = v;
+    }
+  }
+  return d[m][n];
+}
+
+function maxDist(len) {
+  if (len <= 5) return 1;
+  return 2;
+}
+
+function buildIndex(gloss) {
+  const keep = new Set();
+  const said = new Map();
+  const singles = [];
+  const phrases = [];
+  const terms = (gloss && gloss.terms ? gloss.terms : []).concat(gloss && gloss.userTerms ? gloss.userTerms : []);
+  for (const t of terms) {
+    const w = String((t && t.w) || "").trim();
+    if (!w) continue;
+    keep.add(norm(w));
+    const also = Array.isArray(t.also) ? t.also : [];
+    for (const a of also) { const k = norm(a); if (k) keep.add(k); }
+    const saidList = Array.isArray(t.said) ? t.said : [];
+    for (const s of saidList) { const k = norm(s); if (k) said.set(k, w); }
+    const nw = norm(w);
+    if (nw.indexOf(" ") !== -1) phrases.push({ n: nw, w: w });
+    else singles.push({ w: w, n: nw, key: phonKey(nw), len: nw.length });
+  }
+  for (const k of keep) said.delete(k);
+  return { keep: keep, said: said, singles: singles, phrases: phrases };
+}
+
+function correct(text, gloss) {
+  const src = String(text || "");
+  const idx = buildIndex(gloss);
+  const changes = [];
+  const tokens = [];
+  let m;
+  WORD.lastIndex = 0;
+  while ((m = WORD.exec(src)) !== null) {
+    tokens.push({ s: m.index, e: m.index + m[0].length, t: m[0] });
+  }
+  if (!tokens.length) return { text: src, changes: [] };
+
+  const out = new Array(tokens.length).fill(null);
+  const used = new Array(tokens.length).fill(false);
+
+  for (let size = 3; size >= 2; size--) {
+    for (let i = 0; i + size <= tokens.length; i++) {
+      let busy = false;
+      for (let k = i; k < i + size; k++) if (used[k]) busy = true;
+      if (busy) continue;
+      const parts = tokens.slice(i, i + size).map(function (x) { return x.t; });
+      const joined = norm(parts.join(" "));
+      let hit = null;
+      for (const p of idx.phrases) if (p.n === joined) { hit = p; break; }
+      if (!hit) continue;
+      if (idx.keep.has(joined)) continue;
+      if (parts.join(" ") === hit.w) { continue; }
+      out[i] = hit.w; used[i] = true;
+      for (let k = i + 1; k < i + size; k++) { out[k] = ""; used[k] = true; }
+      changes.push({ from: parts.join(" "), to: hit.w, how: "phrase" });
+    }
+  }
+
+  for (let i = 0; i < tokens.length; i++) {
+    if (used[i]) continue;
+    const raw = tokens[i].t;
+    const n = norm(raw);
+    if (/[a-zA-Z0-9]/.test(raw)) continue;
+    if (idx.keep.has(n)) continue;
+    if (idx.said.has(n)) {
+      const w = idx.said.get(n);
+      out[i] = w;
+      changes.push({ from: raw, to: w, how: "said" });
+      continue;
+    }
+    if (n.length < 4) continue;
+    const first = n.charAt(0);
+    let best = null, second = 99;
+    for (const c of idx.singles) {
+      if (c.n.charAt(0) !== first) continue;
+      if (Math.abs(c.len - n.length) > 2) continue;
+      const d = dist(n, c.n);
+      if (d < 0.5) { best = null; second = 0; break; }
+      if (!best || d < best.d) { if (best) second = best.d; best = { c: c, d: d }; }
+      else if (d < second) second = d;
+    }
+    if (!best) continue;
+    if (best.d > maxDist(n.length)) continue;
+    if (second - best.d < 1) continue;
+    const sameKey = phonKey(n) === best.c.key;
+    const pref4 = n.slice(0, 4) === best.c.n.slice(0, 4);
+    const okClose = sameKey || (n.length >= 6 && pref4 && best.d <= 2);
+    if (!okClose) continue;
+    out[i] = best.c.w;
+    changes.push({ from: raw, to: best.c.w, how: "fuzzy" });
+  }
+
+  let res = "", cursor = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    res += src.slice(cursor, tokens[i].s);
+    if (used[i] && out[i] === "") { cursor = tokens[i].e; continue; }
+    res += (out[i] !== null && out[i] !== undefined) ? out[i] : src.slice(tokens[i].s, tokens[i].e);
+    cursor = tokens[i].e;
+  }
+  res += src.slice(cursor);
+  res = res.replace(/[ \t]{2,}/g, " ").trim();
+  return { text: res, changes: changes };
+}
+  return { correct: correct, norm: norm, dist: dist, phonKey: phonKey };
+})();
+
+let glossaryCache = { at: 0, data: null };
+function loadGlossary() {
+  if (glossaryCache.data && Date.now() - glossaryCache.at < 60000) return glossaryCache.data;
+  const out = { terms: GLOSSARY_EG, userTerms: [] };
+  try {
+    const u = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "glossary-user.json"), "utf8"));
+    if (u && Array.isArray(u.terms)) out.userTerms = u.terms;
+  } catch (e) {}
+  glossaryCache = { at: Date.now(), data: out };
+  return out;
+}
+
 ipcMain.handle("voice:transcribe", async (event, payload) => {
   if (!isTrusted(event)) return { ok: false, error: "untrusted" };
   const key = String(readCfg().geminiKey || "").trim();
@@ -4216,25 +4685,34 @@ ipcMain.handle("voice:transcribe", async (event, payload) => {
   const mime = String((payload && payload.mime) || "audio/ogg");
   if (!b64) return { ok: false, error: "empty" };
 
-  const prompt = "فرّغ الكلام اللي في التسجيل ده حرفيًا. اللغة عربي مصري. " +
-    "اكتب النص بس من غير أي شرح ولا تعليق ولا ترقيم زيادة. " +
-    "لو الكلام مش مسموع اكتب كلمة واحدة: فاضي";
+  const prompt = "فرّغ التسجيل ده حرفيًا بالعامية المصرية. اكتب كل كلمة زي ما سمعتها. " +
+    "ممنوع تلخيص أو تصحيح أو ترجمة أو إضافة أي كلمة مش مسموعة. " +
+    "لو حاجة مش مسموعة اكتب [غير مسموع] مكانها. " +
+    "لو التسجيل كله مش مسموع اكتب كلمة واحدة: فاضي. ارجع النص بس.";
 
-  const discovered = await pickModels(key);
-  /* الصوت مش محتاج أقوى موديل — الأسرع أولى */
-  const fast = discovered.filter(n => /lite/i.test(n));
-  const models = (fast.length ? fast.concat(discovered.filter(n => !/lite/i.test(n))) : discovered).slice(0, 2);
+  /* الصوت: موديل التفريغ المتخصص الأول (gemini-transcribe-1)، وبعده أقوى flash/pro — وممنوع lite */
+  let discovered = [];
+  try { discovered = await listModels(key); } catch (e) { discovered = []; }
+  const usable = discovered.filter(n => !/lite|tts|image|embedding|imagen|aqa|robotics|computer-use|nano-banana|live|native-audio/i.test(n));
+  const transcribe = usable.filter(n => /transcribe/i.test(n));
+  const strong = usable.filter(n => /flash|pro/i.test(n) && !/transcribe/i.test(n));
+  const models = (transcribe.length ? transcribe.concat(strong) : strong).slice(0, 3);
+  if (!models.length) { models.push("gemini-transcribe-1", "gemini-3.8-flash"); }
   const errs = [];
   for (const model of models) {
     try {
       const r = await geminiParts(model, key, [
         { inline_data: { mime_type: mime, data: b64 } },
         { text: prompt }
-      ], 20000, 500);
+      ], 45000, 1500);
       let text = String(r.text || "").trim();
       text = text.replace(/^[\s"'«»]+|[\s"'«»]+$/g, "").trim();
       if (text === "فاضي") text = "";
-      if (text) return { ok: true, text, model };
+      if (text) {
+        let fixed = { text: text, changes: [] };
+        try { fixed = GLOSSARY.correct(text, loadGlossary()); } catch (e) {}
+        return { ok: true, text: fixed.text, raw: text, changes: fixed.changes, model: model };
+      }
       errs.push(model + ": رجع فاضي");
     } catch (e) {
       const msg = String((e && e.message) || e);
@@ -4308,10 +4786,8 @@ ipcMain.handle("ai:ask", async (event, payload) => {
     : sys + "\n\nطلب المستخدم: " + q;
 
   let lastErr = "";
-  const routerModels = (function(list){
-    const lite = list.filter(n => /lite/i.test(n));
-    return lite.length ? lite.concat(list) : list;
-  })(await pickModels(key));
+  /* ممنوع lite في النص كمان — pickModels بقت ترجّع بدون lite أصلاً */
+  const routerModels = (await pickModels(key)).filter(n => !/lite/i.test(n));
   for (const m of routerModels.slice(0, 2)) {
     try {
       let r = null;
@@ -4912,6 +5388,8 @@ app.whenReady().then(() => {
   loadBookmarks();
   loadHistory();
   loadLeads();
+  loadUndo();
+  loadScanState();
   setInterval(() => { try { saveTabs(); } catch (e) {} }, 15000);
   loadSavedTabs();
   buildMenu();
