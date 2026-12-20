@@ -1669,7 +1669,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 94;
+const BUILD = 96;
 const LOCAL_REV = 1;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
@@ -2381,6 +2381,7 @@ function pageScanFn() {
   const items = [];
   const seen = new Set();
   let unreadChats = 0, unreadMsgs = 0, chipTotal = 0, usedSelector = "";
+  let diagCounts = {};
 
   function unreadOf(row) {
     let best = 0;
@@ -2402,7 +2403,13 @@ function pageScanFn() {
     const tv = t ? String(t.getAttribute("title") || "").trim() : "";
     if (tv) return tv;
     const lines = String(raw || "").split("\n").map(x => x.trim()).filter(Boolean);
-    return lines[0] || "";
+    const first = lines[0] || "";
+    let cut = first
+      .replace(/\s*[\u0660-\u06690-9]{1,2}[:\u066B.][\u0660-\u06690-9]{2}\s*(ص|م|AM|PM)?\s*$/i, "")
+      .replace(/\s*(أمس|امبارح|اليوم|الأحد|الاثنين|الإثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت)\s*$/, "")
+      .replace(/\s*[\u0660-\u06690-9]{1,2}[\/\u066B][\u0660-\u06690-9]{1,2}[\/\u066B][\u0660-\u06690-9]{2,4}\s*$/, "")
+      .trim();
+    return cut || first;
   }
 
   function push(name, n, raw, idx) {
@@ -2433,7 +2440,27 @@ function pageScanFn() {
         const t = (r.innerText || "").trim();
         return t && t.indexOf("\n") !== -1 && t.length < 600;
       });
-      if (usable.length) { rows = usable; usedSelector = sel; break; }
+      diagCounts[sel] = { all: cand.length, usable: usable.length };
+      if (!rows.length && usable.length) { rows = usable; usedSelector = sel; }
+    }
+    /* لو كل المحددات فشلت: دور على الشكل مش على الأسماء */
+    if (!rows.length) {
+      let bestKids = null, bestCount = 0;
+      try {
+        const nodes = [pane].concat(Array.from(pane.querySelectorAll("*")));
+        for (let i = 0; i < nodes.length && i < 4000; i++) {
+          const el = nodes[i];
+          if (el.children.length < 3 || el.children.length > 200) continue;
+          const kids = Array.from(el.children).filter(k => (k.innerText || "").trim().length > 0);
+          if (kids.length < 3 || kids.length <= bestCount) continue;
+          const tag = kids[0].tagName;
+          if (!kids.every(k => k.tagName === tag)) continue;
+          const twoLine = kids.filter(k => ((k.innerText || "").trim().split("\n").length) >= 2).length;
+          if (twoLine < Math.ceil(kids.length * 0.6)) continue;
+          bestKids = kids; bestCount = kids.length;
+        }
+      } catch (e) {}
+      if (bestKids && bestCount >= 3) { rows = bestKids; usedSelector = "structural:" + bestCount; }
     }
     rows.forEach((r, idx) => {
       const raw = (r.innerText || "").trim();
@@ -2470,11 +2497,19 @@ function pageScanFn() {
 
   items.sort((a, b) => (b.unread > 0 ? 1 : 0) - (a.unread > 0 ? 1 : 0));
 
+  const diag = (platform === "whatsapp") ? {
+    url: url, ready: String(document.readyState || ""), title: String(document.title || ""),
+    paneSide: !!document.querySelector("#pane-side"),
+    listRows: (function () { try { return document.querySelectorAll('#pane-side [role="row"], #pane-side [role="listitem"]').length; } catch (e) { return -1; } })(),
+    selectors: diagCounts,
+    login: !!document.querySelector('#pane-side') ? "in" : (document.body.innerText.indexOf("QR") !== -1 || document.querySelector('[data-ref]') ? "qr" : "unknown")
+  } : null;
+
   return {
     url: url, platform: platform, title: document.title,
     chats: items.length, unreadChats: unreadChats, unreadMsgs: unreadMsgs,
     chipTotal: chipTotal, items: items, total: items.length,
-    selector: usedSelector
+    selector: usedSelector, diag: diag
   };
 }
 
@@ -3910,17 +3945,17 @@ async function scanStart() {
   const freshEnough = scanState && (Date.now() - Number(scanState.startedAt || 0)) < 6 * 3600 * 1000;
   if (scanState && !freshEnough) { scanState = null; saveScanState(); }
   if (scanState && scanState.cursor < scanState.queue.length && !scanState.finished) {
-    scanState.stopRequested = false; saveScanState();
-    return { ok: true, resume: true, total: scanState.queue.length, done: scanState.cursor, scanned: scanState.scanned };
+    scanState.stopRequested = false; scanState.diag = scan.diag || null; saveScanState();
+    return { ok: true, resume: true, total: scanState.queue.length, done: scanState.cursor, scanned: scanState.scanned, diag: scanState.diag };
   }
   const targets = (scan.items || []).filter(x => x.unread > 0).map(x => ({ name: x.name, unread: x.unread }));
   scanState = {
     queue: targets, cursor: 0, total: targets.length, scanned: Number(scan.chats || 0),
     unreadTotal: Number(scan.chipTotal || scan.unreadMsgs || 0), startedAt: Date.now(),
-    stopRequested: false, finished: false, skipped: []
+    stopRequested: false, finished: false, skipped: [], diag: scan.diag || null
   };
   saveScanState();
-  return { ok: true, resume: false, total: targets.length, done: 0, scanned: scanState.scanned, unreadTotal: scanState.unreadTotal };
+  return { ok: true, resume: false, total: targets.length, done: 0, scanned: scanState.scanned, unreadTotal: scanState.unreadTotal, diag: scanState.diag };
 }
 
 async function scanStep(max) {
@@ -3932,6 +3967,7 @@ async function scanStep(max) {
   let i = 0;
   while (i < n && scanState.cursor < scanState.queue.length && !scanState.stopRequested) {
     const t = scanState.queue[scanState.cursor];
+    lastDiag = scanState.diag || lastDiag;
     scanSay("chat", scanState.cursor + 1, scanState.queue.length, t.name);
     let rec;
     try { rec = await readOneChat(t); } catch (e) { rec = { name: t.name, unread: t.unread, messages: [], error: String((e && e.message) || e) }; }
@@ -3968,8 +4004,9 @@ function scanStop() {
   return { ok: true };
 }
 
+let lastDiag = null;
 function scanInfo() {
-  if (!scanState) return { ok: true, active: false };
+  if (!scanState) return { ok: true, active: false, diag: lastDiag };
   return { ok: true, active: true, done: scanState.cursor, total: scanState.queue.length, scanned: scanState.scanned };
 }
 

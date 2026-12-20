@@ -749,6 +749,8 @@ header .cta{height:32px;padding:0 14px;font-size:12.5px}
 .hm-prog-b i{display:block;height:100%;width:0;background:var(--acc);border-radius:3px;transition:width .25s}
 #hmProgStop{height:28px;padding:0 12px;border-radius:7px;border:1px solid rgba(98,213,194,.5);background:transparent;color:var(--acc);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;flex:0 0 auto}
 #hmProgStop:hover{background:rgba(98,213,194,.12)}
+.ld-read{font-size:12.5px;color:var(--t2);background:#161d25;border:1px solid #232c35;border-radius:10px;padding:8px 12px;max-width:520px;line-height:1.6}
+.ld-read b{color:#eef3f8;font-weight:600}
 /* رجّع */
 #cmdUndo{height:36px!important;padding:0 14px!important;border-radius:9px!important;background:transparent!important;color:var(--acc)!important;border:1px solid rgba(98,213,194,.45)!important;font-weight:600!important}
 #cmdUndo:hover{background:rgba(98,213,194,.12)!important}
@@ -1377,16 +1379,7 @@ body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.65}
         <div class="hm-st"><div class="hm-n" id="hnBooked">٠</div><div class="hm-l">مواعيد مؤكدة</div></div>
       </div>
 
-      <div class="hm-empty" id="homeEmpty">
-        <h1>لسه مفيش حد متسجل</h1>
-        <p id="homeEmptyHow">افتح واتساب، سيب انجز يقرا المحادثات، وبعدها اضغط «افحص».</p>
-        <div id="homeCtaSlot"><button id="homeOpen" class="cta" type="button">افتح واتساب</button></div>
-        <div class="hm-steps">
-          <div class="hm-step"><i>١</i><span>افتح واتساب</span></div>
-          <div class="hm-step"><i>٢</i><span>اضغط افحص</span></div>
-          <div class="hm-step"><i>٣</i><span>هتلاقي الليدز هنا</span></div>
-        </div>
-      </div>
+
 
       <div id="hmLists">
         <div class="hm-sec"><h2>مستنيين رد</h2><span class="hm-c" id="hmWaitCount">٠</span><a href="#" id="hmAll">كل الليدز ←</a></div>
@@ -1418,6 +1411,17 @@ body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.65}
           <button class="ld-chip" type="button" data-f="other" id="ldChipOther" hidden>غير محدد <i id="ldC_other"></i></button>
         </div>
         <input id="ldSearch" class="ld-search" type="text" placeholder="ابحث بالاسم أو الرقم">
+      </div>
+      <div class="hm-empty" id="homeEmpty">
+        <h1>لسه مفيش حد متسجل</h1>
+        <p id="homeEmptyHow">افتح واتساب، سيب انجز يقرا المحادثات، وبعدها اضغط «افحص».</p>
+        <div id="ldRead" class="ld-read">بحاول أعرف حالة واتساب…</div>
+        <div id="homeCtaSlot"><button id="homeOpen" class="cta" type="button">افتح واتساب</button></div>
+        <div class="hm-steps">
+          <div class="hm-step"><i>١</i><span>افتح واتساب</span></div>
+          <div class="hm-step"><i>٢</i><span>اضغط افحص</span></div>
+          <div class="hm-step"><i>٣</i><span>هتلاقي الليدز هنا</span></div>
+        </div>
       </div>
       <div id="ldRows" class="ld-rows"></div>
       <div class="ld-foot" id="ldFoot"></div>
@@ -6490,7 +6494,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var c=calc(), has=c.total>0;
     var empty=el("homeEmpty"), stats=el("hmStats"), lists=el("hmLists");
     if(stats) stats.hidden=!has;
-    if(empty) empty.hidden=has;
+    if(empty) empty.hidden=true;
     if(lists) lists.hidden=!has;
     if(el("hnNeedBig")) el("hnNeedBig").textContent=arNum(c.wait);
     if(el("hnToday")) el("hnToday").textContent=arNum(c.today);
@@ -6521,6 +6525,11 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   function paintLeads(){
     var c=calc();
+    var emp=el("homeEmpty"), rowsBox=el("ldRows"), foot=el("ldFoot");
+    if(emp) emp.hidden=(c.total>0);
+    if(rowsBox) rowsBox.hidden=(c.total===0);
+    if(foot) foot.hidden=(c.total===0);
+    if(c.total===0) paintReadState();
     if(el("ldTotal")) el("ldTotal").textContent=c.total?(arNum(c.total)+" ليد"):"";
     var m={all:c.total,wait:c.wait,req:c.requested,booked:c.booked,replied:c.replied,unclear:c.unclear,other:c.other};
     Object.keys(m).forEach(function(k){ var e=el("ldC_"+k); if(e) e.textContent=arNum(m[k]); });
@@ -6550,6 +6559,21 @@ document.addEventListener("DOMContentLoaded", function(){
       box.appendChild(e); return;
     }
     list.slice(0,200).forEach(function(x){ box.appendChild(leadRow(x, leadStatus(x)==="محتاج رد", true)); });
+  }
+  function paintReadState(){
+    var box=el("ldRead"); if(!box) return;
+    var d=LD.diag||null;
+    var t=String(tabUrl()||"");
+    var onWA=/web\.whatsapp\.com/i.test(t);
+    if(HOME.err){ box.innerHTML="<b>القارئ:</b> "+String(HOME.err); return; }
+    if(!onWA){ box.innerHTML="<b>القارئ:</b> واتساب مقفول. اضغط «افتح واتساب» وبعدها «افحص»."; return; }
+    if(!d){ box.innerHTML="<b>القارئ:</b> واتساب مفتوح، لسه مفيش فحص. اضغط «افحص»."; return; }
+    if(d.paneSide===false){ box.innerHTML="<b>القارئ:</b> الصفحة لسه بتحمّل (مفيش قايمة محادثات بعد). استنى ثانية واضغط «افحص»."; return; }
+    var sel="", best=0;
+    try{ Object.keys(d.selectors||{}).forEach(function(k){ var v=d.selectors[k]||{}; if((v.usable||0)>best){ best=v.usable; sel=k; } }); }catch(e){}
+    if(d.listRows>0 && best===0){ box.innerHTML="<b>القارئ:</b> واتساب فيه "+arNum(d.listRows)+" صف، بس مفيش صف فهمته. واتساب غيّر شكله."; return; }
+    if(best===0){ box.innerHTML="<b>القارئ:</b> واتساب مفتوح، شايف ٠ محادثة. اتأكد إن فيه محادثات في القايمة."; return; }
+    box.innerHTML="<b>القارئ:</b> واتساب مفتوح، لقيت "+arNum(best)+" صف. اضغط «افحص».";
   }
   function paintScanLine(){
     var s=LD.lastScan;
@@ -6638,6 +6662,7 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   document.addEventListener("DOMContentLoaded",function(){
     wireV89();
+    try{ showScreen("leads"); }catch(e){}
     syncStatusBar();
     var t=el("stText");
     if(t&&window.MutationObserver){ try{ new MutationObserver(syncStatusBar).observe(t,{childList:true,characterData:true,subtree:true}); }catch(e){} }
@@ -6668,6 +6693,7 @@ document.addEventListener("DOMContentLoaded", function(){
       setCta("افحص",false); await refresh(); return;
     }
     HOME.total=Number(r.total||0); HOME.done=Number(r.done||0); HOME.resumed=!!r.resume;
+    LD.diag=(r&&r.diag)?r.diag:null;
     if(!HOME.total){
       HOME.busy=false; HOME.prog=null; paintProg(); HOME.err="";
       setCta("افحص",false);
