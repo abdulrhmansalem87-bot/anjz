@@ -1669,7 +1669,7 @@ ipcMain.handle("sys:info", () => {
 });
 
 /* ---------- التحديث التلقائي ---------- */
-const BUILD = 102;
+const BUILD = 104;
 const LOCAL_REV = 1;   /* يزيد بس عند تصليح تحت نفس رقم البناء — من غير حرق رقم جديد */
 const UPDATE_BASE = "https://raw.githubusercontent.com/abdulrhmansalem87-bot/anjz/main/";
 const UPDATE_NAMES = ["main.js", "preload.js", "index.html"];
@@ -4791,6 +4791,69 @@ ipcMain.handle("ai:raw", async (event, payload) => {
     }
   }
   return { ok: false, error: lastErr || "unknown" };
+});
+
+/* ---------- الدفعة: مسودات + إرسال بضغطة واحدة + سجل ---------- */
+function batchLogFile() { return path.join(app.getPath("userData"), "sendlog.json"); }
+function batchReadLog() { try { return JSON.parse(fs.readFileSync(batchLogFile(), "utf8")) || []; } catch (e) { return []; } }
+function batchAppend(row) {
+  try { const a = batchReadLog(); a.push(row); fs.writeFileSync(batchLogFile(), JSON.stringify(a.slice(-800))); } catch (e) {}
+}
+function batchSentToday() {
+  const d = new Date().toISOString().slice(0, 10);
+  return batchReadLog().filter(r => r.ok && String(r.at || "").slice(0, 10) === d).length;
+}
+function batchCap() { const n = Number(readCfg().batchCap); return isFinite(n) && n >= 5 && n <= 50 ? n : 25; }
+
+ipcMain.handle("batch:state", () => ({ ok: true, cap: batchCap(), sentToday: batchSentToday(), log: batchReadLog().slice(-40) }));
+
+ipcMain.handle("batch:send", async (event, payload) => {
+  if (!isTrusted(event)) return { ok: false, error: "untrusted" };
+  const items = Array.isArray(payload && payload.items) ? payload.items.slice(0, 50) : [];
+  if (!items.length) return { ok: false, error: "empty" };
+  const cap = batchCap();
+  let sent = batchSentToday();
+  const results = [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i] || {};
+    const phone = String(it.phone || "").replace(/[^0-9]/g, "");
+    const text = String(it.text || "").slice(0, 900);
+    const name = String(it.name || "");
+    if (!phone || phone.length < 10) { results.push({ name, ok: false, error: "no-phone" }); continue; }
+    if (sent >= cap) { results.push({ name, ok: false, error: "cap" }); continue; }
+    const tab = getActiveTab();
+    if (!tab || tab.view.webContents.isDestroyed()) { results.push({ name, ok: false, error: "no-page" }); break; }
+    const wc = tab.view.webContents;
+    const url = "https://web.whatsapp.com/send?phone=" + encodeURIComponent(phone) + "&text=" + encodeURIComponent(text);
+    let ok = false, why = "";
+    try {
+      await wc.loadURL(url);
+      await new Promise(r => setTimeout(r, 3800));
+      const clicked = await wc.executeJavaScript(
+        "(function(){var b=document.querySelector('[data-testid=\"send\"]')||document.querySelector('span[data-icon=\"send\"]')||document.querySelector('button[aria-label*=\"Send\"]')||document.querySelector('button[aria-label*=\"إرسال\"]');if(!b)return false;var t=b.closest('button')||b;t.click();return true;})()",
+        true
+      );
+      ok = !!clicked;
+      if (!ok) why = "no-send-button";
+      await new Promise(r => setTimeout(r, 900));
+      let warn = "";
+      try {
+        warn = await wc.executeJavaScript("(function(){var t=(document.body&&document.body.innerText)||'';if(/blocked|banned|unusual activity|تم الحظر|نشاط غير معتاد|تحذير/i.test(t))return 'warn';return '';})()", true);
+      } catch (e) {}
+      if (warn) {
+        batchAppend({ at: new Date().toISOString(), name, phone, text, ok, error: ok ? "" : why, warn: true });
+        results.push({ name, ok, error: ok ? "" : why, warn: true });
+        break;
+      }
+    } catch (e) {
+      why = String((e && e.message) || e).slice(0, 80);
+    }
+    batchAppend({ at: new Date().toISOString(), name, phone, text, ok, error: ok ? "" : why });
+    results.push({ name, ok, error: ok ? "" : why });
+    if (ok) sent++;
+    if (i < items.length - 1) await new Promise(r => setTimeout(r, 8000 + Math.floor(Math.random() * 7000)));
+  }
+  return { ok: true, results, sentToday: sent, cap };
 });
 
 ipcMain.handle("shot:screen", async () => {

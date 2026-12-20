@@ -4289,6 +4289,7 @@ function updPaint(o){
   if(o && o.err){ txt="فشل التحديث: "+String(o.err); cls="bad"; show=true; }
   else if(o && o.applied){ txt="نزّلت نسخة "+arNum(o.applied)+" — اقفل أنجز وافتحه عشان تتطبق."; show=true; }
   else if(o && o.remote && o.build && Number(o.remote)>Number(o.build)){ txt="فيه نسخة "+arNum(o.remote)+" على السيرفر — انت على "+arNum(o.build)+". دوس «نزّل»."; show=true; }
+  else if(o && o.remote && o.build && Number(o.remote)===Number(o.build)){ txt=""; show=false; }
   else if(o && o.applyErr){ txt="مش قادر أطبّق التحديث: "+String(o.applyErr); cls="bad"; show=true; }
   if(!show){ line.hidden=true; return; }
   line.className=cls; line.hidden=false;
@@ -4304,7 +4305,15 @@ async function updRun(apply){
   var o=null;
   try{ o = apply ? await window.anjzBrowser.srcUpdate() : await window.anjzBrowser.srcCheck(); }catch(e){ o={err:String((e&&e.message)||e)}; }
   try{ updPaint(o); }catch(e){}
-  try{ cmdRender("التحديث: نسختك "+arNum(o&&o.build)+" · السيرفر "+(o&&o.remote?arNum(o.remote):"؟")+" · "+(o&&o.err?("خطأ: "+o.err):(o&&o.applied?"اتنزّل "+arNum(o.applied):"مفيش أحدث"))); }catch(e){}
+  try{
+    var msg;
+    if(!o) msg="التحديث: مقدرتش أقرأ الرد.";
+    else if(o.err) msg="التحديث: نسختك "+arNum(o.build)+" · السيرفر "+(o.remote?arNum(o.remote):"؟")+" · خطأ: "+o.err;
+    else if(o.applied) msg="التحديث: نزّلت "+arNum(o.applied)+" — اقفل أنجز وافتحه.";
+    else if(o.remote && Number(o.remote)>Number(o.build)) msg="التحديث: نسختك "+arNum(o.build)+" · السيرفر "+arNum(o.remote)+" — فيه أحدث، دوس «نزّل وطبّق».";
+    else msg="التحديث: نسختك "+arNum(o.build)+" · السيرفر "+(o.remote?arNum(o.remote):"؟")+" — نسختك هي الأحدث.";
+    cmdRender(msg);
+  }catch(e){}
 }
 setTimeout(function(){
   try{
@@ -6731,17 +6740,11 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   function heroCount(to){
     var e=el("heroNum"); if(!e) return;
-    var first=!e.getAttribute("data-n");
-    var from=parseInt(String(e.getAttribute("data-n")||"0"),10)||0;
-    e.setAttribute("data-n",String(to));
-    e.classList.toggle("zero",!(to>0));
-    e.classList.toggle("word",!(to>0));
-    if(to<=0){ e.textContent="صفر"; return; }
-    if(first||from===to){ e.textContent=arNum(to); return; }
-    var t0=null, dur=420;
-    function step(ts){ if(!t0) t0=ts; var p=Math.min(1,(ts-t0)/dur); p=1-Math.pow(1-p,3);
-      e.textContent=arNum(Math.round(from+(to-from)*p)); if(p<1) requestAnimationFrame(step); else if(to<=0) e.textContent="صفر"; }
-    requestAnimationFrame(step);
+    var n=Number(to)||0;
+    e.setAttribute("data-n",String(n));
+    e.classList.toggle("zero",!(n>0));
+    e.classList.toggle("word",!(n>0));
+    e.textContent=(n>0)?arNum(n):"صفر";
   }
   function paintHero(n){
     heroCount(n||0);
@@ -7000,5 +7003,179 @@ document.addEventListener("DOMContentLoaded", function(){
   });
 })();
 </script>
+
+<style>
+#batchBox{position:fixed;inset:0;background:rgba(6,9,12,.72);display:flex;align-items:center;justify-content:center;z-index:9000;padding:18px}
+#batchCard{background:#111820;border:1px solid #26313a;border-radius:14px;width:min(760px,100%);max-height:86vh;display:flex;flex-direction:column;overflow:hidden;direction:rtl}
+#batchHead{padding:14px 16px;border-bottom:1px solid #1e2830;display:flex;align-items:center;gap:10px}
+#batchHead b{font-size:15px}
+#batchHead .cnt{font-size:12px;color:#8b98a0;margin-inline-start:auto}
+#batchList{overflow:auto;padding:10px 14px;display:flex;flex-direction:column;gap:10px}
+.bd-item{border:1px solid #1f2932;border-radius:10px;padding:10px;display:flex;gap:10px;align-items:flex-start}
+.bd-item .nm{font-size:13px;font-weight:700;min-width:96px}
+.bd-item textarea{flex:1;min-height:52px;background:#0e141a;border:1px solid #26313a;border-radius:8px;color:#dbe3e8;font-family:inherit;font-size:12.5px;padding:8px;resize:vertical}
+.bd-item.off{opacity:.45}
+#batchFoot{padding:12px 16px;border-top:1px solid #1e2830;display:flex;gap:10px;align-items:center}
+#batchFoot .note{font-size:11.5px;color:#8b98a0;margin-inline-end:auto}
+#batchGo{background:#62d5c2;border:0;color:#0c1116;font-weight:700;border-radius:9px;padding:10px 18px;font-family:inherit;font-size:13px;cursor:pointer}
+#batchClose{background:transparent;border:1px solid #2b3742;color:#c3ccd3;border-radius:9px;padding:9px 14px;font-family:inherit;font-size:12.5px;cursor:pointer}
+#batchBox.hide{display:none}
+</style>
+<div id="batchBox" class="hide">
+  <div id="batchCard">
+    <div id="batchHead"><b>مسودات جاهزة</b><span class="cnt" id="batchCnt"></span></div>
+    <div id="batchList"></div>
+    <div id="batchFoot">
+      <span class="note" id="batchNote"></span>
+      <button id="batchClose" type="button">إلغاء</button>
+      <button id="batchGo" type="button">ابعت</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var drafts=[];
+  var box=document.getElementById("batchBox");
+  var list=document.getElementById("batchList");
+  var cnt=document.getElementById("batchCnt");
+  var note=document.getElementById("batchNote");
+  var go=document.getElementById("batchGo");
+  var closeBtn=document.getElementById("batchClose");
+
+  function ar(n){ return String(n==null?0:n).replace(/[0-9]/g,function(d){return "٠١٢٣٤٥٦٧٨٩"[d];}); }
+  function firstWord(n){ return String(n||"").trim().split(/\s+/)[0]||""; }
+  function shortNeed(s){
+    var t=String(s||"").replace(/\s+/g," ").trim();
+    t=t.replace(/^(عايز|عايزة|عاوز|عاوزة|محتاج|بسأل عن|سأل عن|سألت عن|كلمني عن|عايز أعرف|بكام)\s+/,"");
+    var w=t.split(" ").filter(Boolean);
+    if(w.length>4) t=w.slice(0,4).join(" ");
+    return t;
+  }
+  function hoursSince(ts){ var n=Number(ts)||0; if(!n) return 0; return (Date.now()-n)/3600000; }
+  function subjectOf(need){
+    var t=String(need||"").replace(/\s+/g," ").trim();
+    t=t.replace(/^(عايز|عايزة|عاوز|عاوزة|محتاج|بسأل عن|سأل عن|سألت عن|كلمني عن|عايز أعرف|بكام)\s+/,"");
+    t=t.replace(/\b(أقساط|اقساط|قسط|تقسيط|سعر|السعر|معاينة|موعد|مؤكد|مؤكدة|النهاردة|بكرة)\b/g," ").replace(/\s+/g," ").trim();
+    var w=t.split(" ").filter(Boolean);
+    return w.slice(0,3).join(" ");
+  }
+  function timeOf(need){
+    var map={"٠":"0","١":"1","٢":"2","٣":"3","٤":"4","٥":"5","٦":"6","٧":"7","٨":"8","٩":"9"};
+    var s=String(need||"");
+    var n=s.replace(/[٠-٩]/g,function(d){ return map[d]||d; });
+    var m=n.match(/\d{1,2}\s*(?:م|ص|مساء|صباح)/);
+    if(!m) return "";
+    return s.substr(m.index, m[0].length).replace(/\s+/g,"");
+  }
+  function draftFor(x,kind){
+    var nm=String((x&&x.name)||"").trim().split(/\s+/)[0]||"";
+    var need=String((x&&x.need)||"");
+    var subj=subjectOf(need);
+    var age=hoursSince((x&&x.firstSeen)||(x&&x.lastSeen));
+    var sorry=(age>=24)?"معلش على التأخير، ":"";
+    var hasSubj=!!subj;
+    if(kind==="follow"){
+      var tf=timeOf(need);
+      if(/معاينة|موعد/.test(need)){
+        if(tf) return "أهلاً "+nm+"، "+sorry+"معادك "+String(tf).replace(/\s+/g,"")+" لسه قايم. تحب أأكده؟";
+        return "أهلاً "+nm+"، "+sorry+"تحب أحجزلك معاينة بكرة؟";
+      }
+      if(hasSubj) return "أهلاً "+nm+"، "+sorry+"لسه فيه "+subj+" متاحة. تحب أحجزلك معاينة بكرة؟";
+      return "أهلاً "+nm+"، "+sorry+"تحب أحجزلك معاينة بكرة؟";
+    }
+    var tm=timeOf(need);
+    if(/معاينة|موعد/.test(need)){
+      if(tm) return "أهلاً "+nm+"، معادك "+String(tm).replace(/\s+/g,"")+". تحب أأكده؟";
+      return "أهلاً "+nm+"، "+sorry+"تحب أحجزلك معاينة بكرة؟";
+    }
+    if(/سعر|بكام|كام/.test(need) && hasSubj) return "أهلاً "+nm+"، "+sorry+"تحب أبعتلك صور "+subj+"؟";
+    if(/قسط|أقساط|تقسيط/.test(need) && hasSubj) return "أهلاً "+nm+"، "+sorry+"تحب أبعتلك تفاصيل "+subj+"؟";
+    if(hasSubj) return "أهلاً "+nm+"، "+sorry+"تحب أبعتلك تفاصيل "+subj+"؟";
+    return "أهلاً "+nm+"، "+sorry+"تحب أبعتلك التفاصيل؟";
+  }
+  async function loadItems(){
+    var src=[];
+    try{ if(typeof LD!=="undefined" && LD && Array.isArray(LD.items)) src=LD.items.slice(); }catch(e){}
+    if(!src.length){ try{ if(window.LD && Array.isArray(window.LD.items)) src=window.LD.items.slice(); }catch(e){} }
+    if(!src.length && window.anjzBrowser && window.anjzBrowser.leadsAll){
+      try{ var r=await window.anjzBrowser.leadsAll(); if(r&&Array.isArray(r.items)) src=r.items.slice(); }catch(e){}
+    }
+    return src.filter(function(x){ return String(x&&x.phone||"").replace(/[^0-9]/g,"").length>=10; });
+  }
+  function pick(all,mode,n){
+    var waiting=all.filter(function(x){ return String(x.status||"")==="محتاج رد"; });
+    var src=(mode==="follow")?all:waiting;
+    if(!src.length) src=all;
+    return n?src.slice(0,n):src;
+  }
+  function render(){
+    list.innerHTML="";
+    drafts.forEach(function(d,i){
+      var row=document.createElement("div"); row.className="bd-item";
+      var cb=document.createElement("input"); cb.type="checkbox"; cb.checked=true;
+      cb.addEventListener("change",function(){ row.classList.toggle("off",!cb.checked); d.on=cb.checked; upd(); });
+      var nm=document.createElement("div"); nm.className="nm"; nm.textContent=d.name||"بدون اسم";
+      var ta=document.createElement("textarea"); ta.value=d.text;
+      ta.addEventListener("input",function(){ d.text=ta.value; });
+      row.appendChild(cb); row.appendChild(nm); row.appendChild(ta);
+      list.appendChild(row);
+    });
+    upd();
+  }
+  function upd(){
+    var on=drafts.filter(function(d){ return d.on; }).length;
+    cnt.textContent=ar(on)+" من "+ar(drafts.length);
+    go.textContent="ابعت "+ar(on);
+    go.disabled=!on;
+  }
+  window.batchOpen=async function(mode,n){
+    var all=await loadItems();
+    drafts=pick(all,mode,n).map(function(x){
+      return {name:String(x.name||""),phone:String(x.phone||"").replace(/[^0-9]/g,""),text:draftFor(x,mode),on:true};
+    });
+    if(!drafts.length){ try{ cmdRender("مفيش ليدز بأرقام تليفون تبعتها."); }catch(e){} return; }
+    render();
+    note.textContent="مفيش رسالة بتتبعت غير لما تدوس «ابعت». أول مرة جرّب ٣.";
+    box.classList.remove("hide");
+  };
+  closeBtn.addEventListener("click",function(){ box.classList.add("hide"); });
+  go.addEventListener("click",async function(){
+    var sel=drafts.filter(function(d){ return d.on && d.text.trim(); });
+    if(!sel.length) return;
+    go.disabled=true; go.textContent="بيبعت…"; note.textContent="بيبعت واحد واحد بفاصل ٨–١٥ ثانية…";
+    var r=null;
+    try{ r=await window.anjzBrowser.batchSend({items:sel.map(function(d){ return {name:d.name,phone:d.phone,text:d.text}; })}); }catch(e){ r=null; }
+    var okc=(r&&r.results||[]).filter(function(x){return x.ok;}).length;
+    var bad=(r&&r.results||[]).filter(function(x){return !x.ok;});
+    var warn=(r&&r.results||[]).some(function(x){return x.warn;});
+    note.textContent = r ? ("اتبعت "+ar(okc)+" · فشل "+ar(bad.length)+(warn?" · واتساب طلع تحذير — وقفت":"")) : "الإرسال مش متاح في النسخة دي.";
+    go.textContent="تمام"; go.disabled=false;
+    try{ cmdRender("الدفعة: اتبعت "+ar(okc)+" من "+ar(sel.length)+(bad.length?(" · فشل: "+bad.map(function(x){return x.name||"";}).join(" · ")):"")); }catch(e){}
+  });
+
+  /* اعتراض الأوامر الجماعية على مستوى الخانة والزرار (capture) */
+  function tryBatch(){
+    var inp=document.getElementById("cmdInput");
+    var t=String((inp&&inp.value)||"").trim();
+    if(!t) return false;
+    if(/رد على الكل|رد للكل/.test(t)){ window.batchOpen("reply"); if(inp) inp.value=""; return true; }
+    if(/تابع اللي مردّش|متابعة اللي مردّش|تابع اللي مرد/.test(t)){ window.batchOpen("follow"); if(inp) inp.value=""; return true; }
+    if(/ابعت لل\S+/.test(t) && /مستني|الكل|ليدز/.test(t)){ window.batchOpen("reply",3); if(inp) inp.value=""; return true; }
+    return false;
+  }
+  document.addEventListener("keydown",function(e){
+    if(e.key!=="Enter") return;
+    var t=e.target;
+    if(!t || t.id!=="cmdInput") return;
+    if(tryBatch()){ e.preventDefault(); e.stopImmediatePropagation(); }
+  },true);
+  document.addEventListener("click",function(e){
+    var t=e.target && e.target.closest ? e.target.closest("#cmdGo") : null;
+    if(!t) return;
+    if(tryBatch()){ e.preventDefault(); e.stopImmediatePropagation(); }
+  },true);
+})();
+</script>
+
 </body>
 </html>
